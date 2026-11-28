@@ -207,9 +207,15 @@ namespace Game {
     }
 
     void updateTick() {
+        #if defined(_OS_PS3) && defined(PS3_RENDER_TRACE)
+            ps3RenderStage("TICK_INPUT");
+        #endif
         Input::update();
         Network::update();
 
+        #if defined(_OS_PS3) && defined(PS3_RENDER_TRACE)
+            ps3RenderStage("TICK_CHEAT_CONTROL");
+        #endif
         for (int32 i = 0; i < MAX_PLAYERS; i++)
         {
             if (level->players[i]) {
@@ -232,8 +238,14 @@ namespace Game {
             for (int i = 0; i < 9; i++)
                 level->update();
 
+        #if defined(_OS_PS3) && defined(PS3_RENDER_TRACE)
+            ps3RenderStage("TICK_LEVEL_UPDATE");
+        #endif
         level->update();
 
+        #if defined(_OS_PS3) && defined(PS3_RENDER_TRACE)
+            ps3RenderStage("TICK_LEVEL_DONE");
+        #endif
         Core::deltaTime = dt;
     }
 
@@ -269,12 +281,18 @@ namespace Game {
     }
 
     bool update() {
+        #if defined(_OS_PS3) && defined(PS3_RENDER_TRACE)
+            ps3RenderStage("UPDATE_GAME_BEGIN");
+        #endif
     // async load for settings
         if (Core::settings.version == SETTINGS_READING)
             return true;
 
         PROFILE_MARKER("UPDATE");
 
+        #if defined(_OS_PS3) && defined(PS3_RENDER_TRACE)
+            ps3RenderStage("UPDATE_CORE");
+        #endif
         if (!Core::update())
             return false;
 
@@ -317,6 +335,9 @@ namespace Game {
         if (!level->level.isCutsceneLevel())
             delta = min(0.2f, delta);
 
+        #if defined(_OS_PS3) && defined(PS3_RENDER_TRACE)
+            ps3RenderStage("UPDATE_TICK_BEGIN");
+        #endif
         while (delta > EPS) {
             Core::deltaTime = min(delta, 1.0f / 30.0f);
             Game::updateTick();
@@ -325,6 +346,9 @@ namespace Game {
                 break;
         }
 
+        #if defined(_OS_PS3) && defined(PS3_RENDER_TRACE)
+            ps3RenderStage("UPDATE_GAME_END");
+        #endif
         return true;
     }
 

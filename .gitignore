@@ -29,3 +29,8 @@ pkg/USRDIR/
 players*
 soundsMap*
 Gestor_OpenLara_PS3.bat
+DATA/
+backups/
+.psconverter-work/
+opencode.json
+pkg/*.AT3

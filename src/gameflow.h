@@ -1354,6 +1354,7 @@ namespace TR {
         // TR1
             case LVL_TR1_TITLE :
                 CHECK_FILE("TITLEH.png");           // Android
+                CHECK_FILE("textures/TITLEH.PCX");  // PS3
                 CHECK_FILE("DATA/TITLEH.PCX");      // PC
                 CHECK_FILE("DELDATA/AMERTIT.RAW");  // PSX
                 CHECK_FILE("DELDATA/JAPTIT.RAW");   // PSX JAP
@@ -1361,6 +1362,7 @@ namespace TR {
                 CHECK_FILE("BINDATA/TITLE1.BIN");   // SEGA
                 return "AMERTIT.PNG";       // WEB
             case LVL_TR1_GYM :
+                CHECK_FILE("textures/GYMLOAD.PCX");  // PS3 (extraido de MANSION.RPL)
                 CHECK_FILE("DELDATA/GYMLOAD.RAW");
                 CHECK_FILE("BINDATA/GYM224.BIN");
                 CHECK_FILE("BINDATA/GYM.BIN");

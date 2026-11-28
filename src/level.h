@@ -1085,6 +1085,9 @@ struct Level : IGame {
     void initEntities() {
         for (int i = 0; i < level.entitiesBaseCount; i++) {
             TR::Entity &e = level.entities[i];
+            #if defined(_OS_PS3) && defined(PS3_RENDER_TRACE)
+                { static char stage[64]; sprintf(stage, "INIT_ENT_%d_type%d", i, int(e.type)); ps3RenderStage(stage); }
+            #endif
             e.controller = initController(i);
             if (e.type == TR::Entity::LARA || ((level.version & TR::VER_TR1) && e.type == TR::Entity::CUT_1))
                 players[0] = (Lara*)e.controller;
@@ -2038,6 +2041,10 @@ struct Level : IGame {
             int roomIndex = roomsList[i].index;
             MeshBuilder::RoomRange &range = mesh->rooms[roomIndex];
 
+            #if defined(_OS_PS3) && defined(PS3_RENDER_TRACE)
+            { static char stage[64]; sprintf(stage, "ROOM_T%d_%d", transp, roomIndex); ps3RenderStage(stage); }
+            #endif
+
             if (!range.geometry[transp].count && !range.dynamic[transp].count) {
                 i += dir;
                 continue;
@@ -2183,6 +2190,10 @@ struct Level : IGame {
     void update() {
         if (isEnded) return;
 
+        #if defined(_OS_PS3) && defined(PS3_RENDER_TRACE)
+            ps3RenderStage("LEVEL_UPDATE_BEGIN");
+        #endif
+
         bool invRing = inventory->phaseRing != 0.0f && inventory->phaseRing != 1.0f;
         if (inventory->video || inventory->titleTimer >= 1.0f || level.isCutsceneLevel() || invRing) {
             memset(Input::btnEnable, 0, sizeof(Input::btnEnable));
@@ -2239,7 +2250,13 @@ struct Level : IGame {
 
         bool invActive = inventory->isActive();
 
+        #if defined(_OS_PS3) && defined(PS3_RENDER_TRACE)
+            ps3RenderStage("LEVEL_INV_UPDATE");
+        #endif
         inventory->update();
+        #if defined(_OS_PS3) && defined(PS3_RENDER_TRACE)
+            ps3RenderStage("LEVEL_INV_UPDATE_OK");
+        #endif
 
         if (inventory->titleTimer > 1.0f)
             return;
@@ -2262,6 +2279,9 @@ struct Level : IGame {
             return;
         }
 
+        #if defined(_OS_PS3) && defined(PS3_RENDER_TRACE)
+            ps3RenderStage("LEVEL_UI_UPDATE");
+        #endif
         if (!inventory->isActive()) {
             UI::update();
         }
@@ -2305,25 +2325,43 @@ struct Level : IGame {
                 static int postLeverFrames = 0;
                 bool doorActive = (level.entitiesCount > 9 && level.entities[9].controller && ((Controller*)level.entities[9].controller)->isActive());
                 if (doorActive && postLeverFrames < 25) postLeverFrames++;
+                #if defined(_OS_PS3) && defined(PS3_RENDER_TRACE)
+                    ps3RenderStage("LEVEL_CTRL_LOOP");
+                #endif
                 Controller *c = Controller::first;
                 while (c) {
                     Controller *next = c->next;
+                    #if defined(_OS_PS3) && defined(PS3_RENDER_TRACE)
+                        { static char stage[64]; sprintf(stage, "LEVEL_CTRL_%d_t%d", c->entity, int(c->getEntity().type)); ps3RenderStage(stage); }
+                    #endif
                     if (doorActive && postLeverFrames <= 20) ps3Log("[POST-LEVER F#%d] -> update entity=%d type=%d state=%d", postLeverFrames, c->entity, (int)c->getEntity().type, c->state);
                     c->update();
                     if (doorActive) ps3Log("[POST-LEVER] OK");
                     c = next;
                 }
+                #if defined(_OS_PS3) && defined(PS3_RENDER_TRACE)
+                    ps3RenderStage("LEVEL_CTRL_DONE");
+                #endif
             } else {
                 if (camera->spectator) {
                     camera->update();
                 }
             }
 
+            #if defined(_OS_PS3) && defined(PS3_RENDER_TRACE)
+                ps3RenderStage("LEVEL_WATER_CACHE");
+            #endif
             if (waterCache) 
                 waterCache->update();
 
+            #if defined(_OS_PS3) && defined(PS3_RENDER_TRACE)
+                ps3RenderStage("LEVEL_CLEAR_INACTIVE");
+            #endif
             Controller::clearInactive();
 
+            #if defined(_OS_PS3) && defined(PS3_RENDER_TRACE)
+                ps3RenderStage("LEVEL_SOUND_VOL");
+            #endif
         // underwater ambient sound volume control
             if (camera->isUnderwater()) {
                 if (!sndWater && !level.isCutsceneLevel()) {
@@ -2371,6 +2409,9 @@ struct Level : IGame {
             Input::down[ikF1] = false;
         }
     #endif
+        #if defined(_OS_PS3) && defined(PS3_RENDER_TRACE)
+            ps3RenderStage("LEVEL_UPDATE_END");
+        #endif
     }
 
     void updateEffect() {
@@ -2421,6 +2462,9 @@ struct Level : IGame {
         for (int i = 0; i < level.entitiesCount; i++) {
             TR::Entity &e = level.entities[i];
             if (!e.controller || e.modelIndex == 0) continue;
+            #if defined(_OS_PS3) && defined(PS3_RENDER_TRACE)
+            { static char stage[64]; sprintf(stage, "ENT_T%d_%d_type%d", transp, i, int(e.type)); ps3RenderStage(stage); }
+            #endif
             renderEntity(e);
         }
 
@@ -2625,6 +2669,9 @@ struct Level : IGame {
 
     virtual void renderView(int roomIndex, bool water, bool showUI, int roomsCount = 0, RoomDesc *roomsList = NULL) {
         PROFILE_MARKER("VIEW");
+        #if defined(_OS_PS3) && defined(PS3_RENDER_TRACE)
+        ps3RenderStage("VIEW_VISIBLE_ROOMS");
+        #endif
 
         if (water && waterCache)
             waterCache->reset();
@@ -2702,10 +2749,22 @@ struct Level : IGame {
             setupBinding();
         }
 
+        #if defined(_OS_PS3) && defined(PS3_RENDER_TRACE)
+        ps3RenderStage("VIEW_PREPARE_ROOMS");
+        #endif
         prepareRooms(roomsList, roomsCount);
 
+        #if defined(_OS_PS3) && defined(PS3_RENDER_TRACE)
+        ps3RenderStage("VIEW_RENDER_OPAQUE");
+        #endif
         renderOpaque(roomsList, roomsCount);
+        #if defined(_OS_PS3) && defined(PS3_RENDER_TRACE)
+        ps3RenderStage("VIEW_RENDER_TRANSP");
+        #endif
         renderTransparent(roomsList, roomsCount);
+        #if defined(_OS_PS3) && defined(PS3_RENDER_TRACE)
+        ps3RenderStage("VIEW_DONE");
+        #endif
 
         if (camera->isUnderwater())
             renderAdditive(roomsList, roomsCount);
@@ -3317,6 +3376,10 @@ struct Level : IGame {
         float          oldEye      = Core::eye;
         GAPI::Texture *oldTarget   = Core::defaultTarget;
 
+        #if defined(_OS_PS3) && defined(PS3_RENDER_TRACE)
+        ps3RenderStage("RENDER_EYE_START");
+        #endif
+
         Core::eye = float(eye);
 
         #ifdef _OS_3DS
@@ -3324,6 +3387,9 @@ struct Level : IGame {
         #endif
 
         if (needRenderGame || invBG) {
+            #if defined(_OS_PS3) && defined(PS3_RENDER_TRACE)
+            ps3RenderStage("RENDER_GAME_SETUP");
+            #endif
             int viewsCount = players[1] ? 2 : 1;
             for (int view = 0; view < viewsCount; view++) {
                 player = players[view];
@@ -3343,8 +3409,14 @@ struct Level : IGame {
                     camera->aspect = setViewport(view, invBG ? 0 : eye);
                 }
 
+                #if defined(_OS_PS3) && defined(PS3_RENDER_TRACE)
+                ps3RenderStage("RENDER_VIEW");
+                #endif
                 setup();
                 renderView(camera->getRoomIndex(), true, showUI);
+                #if defined(_OS_PS3) && defined(PS3_RENDER_TRACE)
+                ps3RenderStage("RENDER_VIEW_DONE");
+                #endif
 
                 Core::viewportDef = oldViewport;
             }

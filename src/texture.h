@@ -241,6 +241,11 @@ struct Texture : GAPI::Texture {
 
         stream.raw(&pcx, sizeof(PCX));
 
+        // Big-Endian fix: PCX is Little-Endian format
+        for (int j = 0; j < 4; j++) pcx.rect[j] = (pcx.rect[j] >> 8) | (pcx.rect[j] << 8);
+        pcx.width = (pcx.width >> 8) | (pcx.width << 8);
+        pcx.height = (pcx.height >> 8) | (pcx.height << 8);
+
         ASSERT(pcx.bpp == 8);
         ASSERT(pcx.compression == 1);
 

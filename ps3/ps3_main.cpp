@@ -12,6 +12,7 @@
 #include <rsx/gcm_sys.h>
 #include <SDL2/SDL.h>
 #include "ps3_log.h"
+#include "ps3_menu.h"
 #define _OS_PS3 1
 #define _GAPI_SW 1
 #define INV_QUALITY
@@ -52,11 +53,231 @@ void sndFree() { if (sdl_audiodev) { SDL_PauseAudioDevice(sdl_audiodev, 1); SDL_
 vec2 joyL, joyR; uint32 joyBtns = 0;
 float padAxis(uint8_t v) { int d = int(v) - 128; if (d > -32 && d < 32) return 0.0f; float f = d / 127.0f; return f < -1.0f ? -1.0f : (f > 1.0f ? 1.0f : f); }
 void inputInit() { ps3SetStage("INPUT_INIT"); joyL = joyR = vec2(0); ioPadInit(7); ps3Log("[INPUT] ioPadInit OK"); }
+
+// ==== teleport helpers ====
+// Los TP no son ciegos: buscan la entidad Switch real en el level y colocan
+// a Lara DELANTE de ella (segun su rotacion), mirando hacia la palanca.
+// Por ahora unicamente LEVEL1 (indice 2) tiene 2 TP asignados.
+struct TeleportSpot {
+    int  room;
+    vec3 switchPos; // posicion de la entidad switch dentro del .PHD
+};
+
+static const int LEVEL1_INDEX = 2; // TR::LVL_TR1_1 = LVL_TR1_TITLE + 2
+static const TeleportSpot LEVEL1_SPOTS[] = {
+    {  9, vec3(49664.0f, 7680.0f, 57856.0f) }, // palanca 1 (abre puerta)
+    { 33, vec3(48640.0f, 4608.0f, 78336.0f) }, // palanca 2 (junto al lobo, puerta final)
+};
+static const int LEVEL1_SPOTS_COUNT = int(sizeof(LEVEL1_SPOTS) / sizeof(LEVEL1_SPOTS[0]));
+
+static TR::LevelID g_pendingTeleportLevel = TR::LVL_MAX;
+static int         g_pendingPalanca = -1;
+
+static int teleportCount(int levelIndex) {
+    return levelIndex == LEVEL1_INDEX ? LEVEL1_SPOTS_COUNT : 0;
+}
+
+static void teleportToPalanca(int levelIndex, int palanca) {
+    if (teleportCount(levelIndex) == 0 || palanca < 0 || palanca >= teleportCount(levelIndex)) {
+        ps3Log("[PALANCA] ERROR: no hay TP asignado levelIdx=%d palanca=%d", levelIndex, palanca);
+        return;
+    }
+    if (!Game::level || !Game::level->players || !Game::level->players[0]) {
+        ps3Log("[PALANCA] ERROR: no player");
+        return;
+    }
+
+    TR::Level &lvl = Game::level->level;
+    const TeleportSpot &s = LEVEL1_SPOTS[palanca];
+    TR::Entity *sw = NULL;
+
+    for (int i = 0; i < lvl.entitiesBaseCount; i++) {
+        TR::Entity &e = lvl.entities[i];
+        if (e.type != TR::Entity::SWITCH) continue;
+        vec3 p(float(e.x), float(e.y), float(e.z));
+        if ((p - s.switchPos).length2() < 2048.0f * 2048.0f) { sw = &e; break; }
+    }
+
+    if (!sw) {
+        // fallback: coordenadas fijas delante de la palanca, por si el .PHD cambiase
+        vec3 p = s.switchPos;
+        ps3Log("[PALANCA] WARN switch no encontrado, uso fallback palanca=%d", palanca + 1);
+        float angle = (palanca == 0) ? PI : PI * 0.5f;
+        vec3 pos(p.x + (palanca == 0 ? 0.0f : -768.0f), p.y, p.z + (palanca == 0 ? 768.0f : 0.0f));
+        Lara *l = *Game::level->players;
+        l->reset(s.room, pos, angle);
+        ps3Log("[PALANCA] OK(fallback) palanca=%d pos=(%.0f,%.0f,%.0f) actualRoom=%d",
+               palanca + 1, pos.x, pos.y, pos.z, l->getRoomIndex());
+        return;
+    }
+
+    int dx = 0, dz = 0;
+    sw->getAxis(dx, dz); // direccion a la que mira la palanca
+    vec3 pos(float(sw->x) + dx * 768.0f, float(sw->y), float(sw->z) + dz * 768.0f);
+    float angle = float(sw->rotation.value) * (PI * 0.5f / 16384.0f) + PI; // Lara mira hacia la palanca
+
+    Lara *l = *Game::level->players;
+    l->reset(sw->room, pos, angle);
+    ps3Log("[PALANCA] OK palanca=%d switch#%d room=%d swPos=(%d,%d,%d) axis=(%d,%d) laraPos=(%.0f,%.0f,%.0f) actualRoom=%d",
+           palanca + 1, int(sw - lvl.entities), sw->room, sw->x, sw->y, sw->z, dx, dz,
+           pos.x, pos.y, pos.z, l->getRoomIndex());
+}
+
+// edge-triggered menu input
+static uint32_t menuPrevBtns = 0;
+static void menuHandleInput(padData &pd) {
+    uint32_t cur = 0;
+    if (pd.BTN_START)  cur |= 0x0001;
+    if (pd.BTN_UP)     cur |= 0x0002;
+    if (pd.BTN_DOWN)   cur |= 0x0004;
+    if (pd.BTN_CROSS)  cur |= 0x0008;
+    if (pd.BTN_CIRCLE) cur |= 0x0010;
+    uint32_t pressed = cur & ~menuPrevBtns;
+    menuPrevBtns = cur;
+
+    if (pressed & 0x0001) { // START toggle
+        cheatsOpen = !cheatsOpen;
+        menuState = MENU_MAIN;
+        ps3Log("[MENU] %s", cheatsOpen ? "OPEN" : "CLOSE");
+        return;
+    }
+    if (!cheatsOpen) return;
+
+    // O = back one level in the menu tree
+    if (pressed & 0x0010) {
+        if (menuState == MENU_TELEPORT_PALANCA) {
+            menuState = MENU_TELEPORT_LEVEL;
+        } else {
+            menuState = MENU_MAIN;
+        }
+        ps3Log("[MENU] BACK -> state=%d", int(menuState));
+        return;
+    }
+
+    if (menuState == MENU_LEVEL || menuState == MENU_TELEPORT_LEVEL) {
+        int &sel = (menuState == MENU_LEVEL) ? levelSel : teleLevelSel;
+        if (pressed & 0x0002) sel = (sel - 1 + LEVEL_COUNT) % LEVEL_COUNT;
+        if (pressed & 0x0004) sel = (sel + 1) % LEVEL_COUNT;
+        if (pressed & 0x0008) {
+            TR::LevelID id = TR::LevelID(TR::LVL_TR1_TITLE + sel);
+            if (menuState == MENU_LEVEL) {
+                ps3Log("[MENU] LOAD LEVEL idx=%d id=%d name=%s", sel, int(id), LEVEL_NAMES[sel]);
+                cheatsOpen = false;
+                if (Game::level) Game::level->loadLevel(id);
+                else ps3Log("[MENU] no Game::level, cannot load");
+            } else if (teleportCount(sel) == 0) {
+                ps3Log("[MENU] NO TPS ASIGNADOS idx=%d name=%s", sel, LEVEL_NAMES[sel]);
+            } else {
+                ps3Log("[MENU] PALANCA LIST idx=%d id=%d name=%s", sel, int(id), LEVEL_NAMES[sel]);
+                menuState = MENU_TELEPORT_PALANCA;
+                palancaSel = 0;
+            }
+        }
+        return;
+    }
+
+    if (menuState == MENU_TELEPORT_PALANCA) {
+        int tpCount = teleportCount(teleLevelSel);
+        int itemCount = tpCount + 1; // + BACK
+        if (pressed & 0x0002) palancaSel = (palancaSel - 1 + itemCount) % itemCount;
+        if (pressed & 0x0004) palancaSel = (palancaSel + 1) % itemCount;
+        if (pressed & 0x0008) {
+            if (palancaSel == tpCount) {
+                menuState = MENU_TELEPORT_LEVEL;
+            } else {
+                TR::LevelID id = TR::LevelID(TR::LVL_TR1_TITLE + teleLevelSel);
+                TR::LevelID curId = Game::level ? Game::level->level.id : TR::LVL_MAX;
+                ps3Log("[MENU] PALANCA %d target=%d current=%d", palancaSel + 1, int(id), int(curId));
+                cheatsOpen = false;
+                if (curId == id) {
+                    teleportToPalanca(teleLevelSel, palancaSel);
+                } else if (Game::level) {
+                    Game::level->loadLevel(id);
+                    g_pendingTeleportLevel = id;
+                    g_pendingPalanca = palancaSel;
+                }
+            }
+        }
+        return;
+    }
+
+    // MENU_MAIN
+    if (pressed & 0x0002) cheatsSel = (cheatsSel - 1 + 5) % 5;
+    if (pressed & 0x0004) cheatsSel = (cheatsSel + 1) % 5;
+    if (pressed & 0x0008) {
+        switch (cheatsSel) {
+            case 0:
+                menuState = MENU_LEVEL;
+                ps3Log("[MENU] LEVEL SELECT OPEN");
+                break;
+            case 1:
+                menuState = MENU_TELEPORT_LEVEL;
+                teleLevelSel = Game::level ? int(Game::level->level.id) - int(TR::LVL_TR1_TITLE) : 0;
+                if (teleLevelSel < 0 || teleLevelSel >= LEVEL_COUNT) teleLevelSel = 0;
+                ps3Log("[MENU] TELEPORT OPEN idx=%d", teleLevelSel);
+                break;
+            case 2:
+                fpsIndex = (fpsIndex + 1) % 3;
+                ps3Log("[MENU] FPS=%d", (fpsIndex == 0) ? 20 : (fpsIndex == 1 ? 30 : 60));
+                break;
+            case 3:
+                infHP = !infHP;
+                ps3Log("[MENU] INF HP %s", infHP ? "ON" : "OFF");
+                break;
+            case 4:
+                cheatsOpen = false;
+                ps3Log("[MENU] CLOSE");
+                break;
+        }
+    }
+}
+
 void inputUpdate() {
     ps3SetStage("INPUT_UPDATE"); sysUtilCheckCallback(); padInfo pi; static padData pd; padData tmp; ioPadGetInfo(&pi);
     if (!pi.status[0]) return;
     if (ioPadGetData(0, &tmp) == 0 && tmp.len > 0) pd = tmp;
     joyBtns = (uint32(pd.button[2]) << 8) | uint32(pd.button[3]);
+
+    // emergency exit to XMB has priority and works even with the menu open
+    if (pd.BTN_SELECT && pd.BTN_START) {
+        ps3Log("[PAD] SELECT+START -> quit to XMB");
+        Core::isQuit = true;
+        return;
+    }
+
+    bool hasAna = (pd.len >= 8) && !(pd.ANA_L_H == 0 && pd.ANA_L_V == 0 && pd.ANA_R_H == 0 && pd.ANA_R_V == 0);
+    vec2 rawL = hasAna ? vec2(padAxis(pd.ANA_L_H), padAxis(pd.ANA_L_V)) : vec2(0.0f);
+    vec2 rawR = hasAna ? vec2(padAxis(pd.ANA_R_H), padAxis(pd.ANA_R_V)) : vec2(0.0f);
+
+    static uint32 prevBtns = 0; static int prevLX = 0, prevLY = 0, prevRX = 0, prevRY = 0;
+    if (joyBtns != prevBtns) {
+        ps3Log("[PAD-BTN] 0x%04X -> 0x%04X (X=%d O=%d []=%d /\=%d U=%d D=%d L=%d R=%d L1=%d R1=%d)", prevBtns, joyBtns, pd.BTN_CROSS, pd.BTN_CIRCLE, pd.BTN_SQUARE, pd.BTN_TRIANGLE, pd.BTN_UP, pd.BTN_DOWN, pd.BTN_LEFT, pd.BTN_RIGHT, pd.BTN_L1, pd.BTN_R1);
+        prevBtns = joyBtns;
+    }
+    if (abs(int(rawL.x * 100) - prevLX) >= 5 || abs(int(rawL.y * 100) - prevLY) >= 5 ||
+        abs(int(rawR.x * 100) - prevRX) >= 5 || abs(int(rawR.y * 100) - prevRY) >= 5) {
+        ps3Log("[PAD-JOY] L=(%.2f,%.2f) R=(%.2f,%.2f) raw=(%d,%d,%d,%d)", rawL.x, rawL.y, rawR.x, rawR.y, pd.ANA_L_H, pd.ANA_L_V, pd.ANA_R_H, pd.ANA_R_V);
+        prevLX = int(rawL.x * 100); prevLY = int(rawL.y * 100);
+        prevRX = int(rawR.x * 100); prevRY = int(rawR.y * 100);
+    }
+
+    menuHandleInput(pd);
+
+    // while the cheat menu is open, feed ONLY neutral input to the game
+    if (cheatsOpen) {
+        joyL = joyR = vec2(0.0f);
+        Input::setJoyDown(0, jkA, 0); Input::setJoyDown(0, jkX, 0);
+        Input::setJoyDown(0, jkY, 0); Input::setJoyDown(0, jkB, 0);
+        Input::setJoyDown(0, jkLB, 0); Input::setJoyDown(0, jkRB, 0);
+        Input::setJoyDown(0, jkLT, 0); Input::setJoyDown(0, jkRT, 0);
+        Input::setJoyDown(0, jkUp, 0); Input::setJoyDown(0, jkDown, 0);
+        Input::setJoyDown(0, jkLeft, 0); Input::setJoyDown(0, jkRight, 0);
+        Input::setJoyDown(0, jkSelect, 0); Input::setJoyDown(0, jkStart, 0);
+        Input::setJoyPos(0, jkL, vec2(0.0f)); Input::setJoyPos(0, jkR, vec2(0.0f));
+        return;
+    }
+
+    joyL = rawL; joyR = rawR;
     Input::setJoyDown(0, jkA, pd.BTN_CROSS ? 1 : 0); Input::setJoyDown(0, jkX, pd.BTN_SQUARE ? 1 : 0);
     Input::setJoyDown(0, jkY, pd.BTN_TRIANGLE ? 1 : 0); Input::setJoyDown(0, jkB, pd.BTN_CIRCLE ? 1 : 0);
     Input::setJoyDown(0, jkLB, pd.BTN_L1 ? 1 : 0); Input::setJoyDown(0, jkRB, pd.BTN_R1 ? 1 : 0);
@@ -64,32 +285,7 @@ void inputUpdate() {
     Input::setJoyDown(0, jkUp, pd.BTN_UP ? 1 : 0); Input::setJoyDown(0, jkDown, pd.BTN_DOWN ? 1 : 0);
     Input::setJoyDown(0, jkLeft, pd.BTN_LEFT ? 1 : 0); Input::setJoyDown(0, jkRight, pd.BTN_RIGHT ? 1 : 0);
     Input::setJoyDown(0, jkSelect, pd.BTN_SELECT ? 1 : 0); Input::setJoyDown(0, jkStart, pd.BTN_START ? 1 : 0);
-    bool hasAna = (pd.len >= 8) && !(pd.ANA_L_H == 0 && pd.ANA_L_V == 0 && pd.ANA_R_H == 0 && pd.ANA_R_V == 0); joyL = hasAna ? vec2(padAxis(pd.ANA_L_H), padAxis(pd.ANA_L_V)) : vec2(0.0f); joyR = hasAna ? vec2(padAxis(pd.ANA_R_H), padAxis(pd.ANA_R_V)) : vec2(0.0f);
     Input::setJoyPos(0, jkL, joyL); Input::setJoyPos(0, jkR, joyR);
-    static uint32 prevBtns = 0; static int prevLX = 0, prevLY = 0, prevRX = 0, prevRY = 0;
-    int curLX = int(joyL.x * 100), curLY = int(joyL.y * 100), curRX = int(joyR.x * 100), curRY = int(joyR.y * 100);
-    if (joyBtns != prevBtns) {
-        ps3Log("[PAD-BTN] 0x%04X -> 0x%04X (X=%d O=%d []=%d /\=%d U=%d D=%d L=%d R=%d L1=%d R1=%d)", prevBtns, joyBtns, pd.BTN_CROSS, pd.BTN_CIRCLE, pd.BTN_SQUARE, pd.BTN_TRIANGLE, pd.BTN_UP, pd.BTN_DOWN, pd.BTN_LEFT, pd.BTN_RIGHT, pd.BTN_L1, pd.BTN_R1);
-        prevBtns = joyBtns;
-    }
-    if (abs(curLX - prevLX) >= 5 || abs(curLY - prevLY) >= 5 || abs(curRX - prevRX) >= 5 || abs(curRY - prevRY) >= 5) {
-        ps3Log("[PAD-JOY] L=(%.2f,%.2f) R=(%.2f,%.2f) raw=(%d,%d,%d,%d)", joyL.x, joyL.y, joyR.x, joyR.y, pd.ANA_L_H, pd.ANA_L_V, pd.ANA_R_H, pd.ANA_R_V);
-        prevLX = curLX; prevLY = curLY; prevRX = curRX; prevRY = curRY;
-    }
-    if (pd.BTN_L3 && pd.BTN_R3) ps3LogEnable();
-    static bool tpHeld = false;
-    if ((pd.BTN_L2 && pd.BTN_R2) || (pd.BTN_L1 && pd.BTN_R1)) {
-        if (!tpHeld && Game::level && Game::level->players) {
-            tpHeld = true;
-            Lara *l = *Game::level->players;
-            vec3 dst = (pd.BTN_L2 && pd.BTN_R2) ? vec3(51835.0f, 7680.0f, 57687.0f) : vec3(48229.0f, 4608.0f, 78420.0f);
-            float ang = (pd.BTN_L2 && pd.BTN_R2) ? (-PI * 0.5f) : (270.0f * DEG2RAD);
-            int r = (pd.BTN_L2 && pd.BTN_R2) ? 14 : 33;
-            l->reset(r, dst, ang);
-            ps3Log("[TP] OK room=%d pos=(%.0f,%.0f,%.0f)", l->getRoomIndex(), l->pos.x, l->pos.y, l->pos.z);
-        }
-    } else tpHeld = false;
-    if (pd.BTN_SELECT && pd.BTN_START) Core::isQuit = true;
 }
 void chkFile(const char *p) { struct stat s; ps3Log(stat(p, &s) == 0 ? "[FILE] OK %s (%ldB)" : "[FILE] FALTA %s", p, (long)s.st_size); }
 int main(int argc, char **argv) {
@@ -97,7 +293,7 @@ int main(int argc, char **argv) {
     ps3Log("[SYS] PNGDEC=0x%x FS=0x%x", sysModuleLoad(SYSMODULE_PNGDEC), sysModuleLoad(SYSMODULE_FS));
     gcmInitVideo(); ps3SetStage("SDL_AUDIO"); SDL_Init(SDL_INIT_AUDIO);
     uint32 *pix = new uint32[WIN_W * WIN_H]; memset(pix, 0, WIN_W * WIN_H * 4);
-    Core::width = WIN_W; Core::height = WIN_H; GAPI::swColor = pix; GAPI::resize();
+    Core::width = WIN_W; Core::height = WIN_H; GAPI::swColor = pix; GAPI::setBackbuffer(pix, WIN_W, WIN_H); GAPI::resize();
     for (int i = 0; i < WIN_W * WIN_H; i++) pix[i] = 0xFF14344B;
     for (int y = 340; y < 380; y++) for (int x = 340; x < 940; x++) pix[y * WIN_W + x] = 0xFFD4AF37;
     gcmPresent(pix); ps3Log("[VIDEO-TEST] GCM nativo 1280x720 listo!");
@@ -107,11 +303,31 @@ int main(int argc, char **argv) {
     timeval t; gettimeofday(&t, NULL); startTime = t.tv_sec; sndInit(); inputInit();
     ps3SetStage("GAME_INIT"); Core::settings.audio.music = 20; Game::init((char*)"level/TITLE.PHD");
     ps3SetStage("MAIN_LOOP"); int fc = 0; Game::render(); gcmPresent(pix);
+    static int lastFrameMs = 0;
     while (!Core::isQuit) {
+        int fpsLimit = (fpsIndex == 0) ? 20 : (fpsIndex == 1 ? 30 : 60);
+        if (fpsLimit < 60) {
+            int now = osGetTimeMS();
+            if (now - lastFrameMs < (1000 / fpsLimit)) { sysUtilCheckCallback(); continue; }
+            lastFrameMs = now;
+        }
         inputUpdate();
+        ps3SetStage("UPDATE_ENTER");
         if (Game::update()) {
             ps3SetStage("GAME_RENDER");
-            Game::render(); gcmPresent(pix);
+            if (g_pendingPalanca >= 0 && Game::level && Game::level->level.id == g_pendingTeleportLevel) {
+                int p = g_pendingPalanca;
+                g_pendingPalanca = -1;
+                g_pendingTeleportLevel = TR::LVL_MAX;
+                teleportToPalanca(int(Game::level->level.id) - int(TR::LVL_TR1_TITLE), p);
+            }
+            if (infHP && Game::level && Game::level->players && Game::level->players[0]) {
+                Lara *l = *Game::level->players;
+                if (l->health < LARA_MAX_HEALTH) l->health = LARA_MAX_HEALTH;
+            }
+            Game::render();
+            if (cheatsOpen) menuDraw(pix);
+            gcmPresent(pix);
             if (++fc == 1 || fc % 30 == 0) {
                 Lara *lara = Game::level ? Game::level->players[0] : NULL;
                 ps3Log("[GAME] F#%d | hp=%.0f stand=%d state=%d | pos=(%.0f,%.0f,%.0f) vel=(%.1f,%.1f,%.1f) | btns=0x%X joyL=(%.2f,%.2f)",

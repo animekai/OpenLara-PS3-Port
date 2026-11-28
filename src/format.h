@@ -1825,9 +1825,14 @@ namespace TR {
         uint16  meshesCount;
         int16   alternateRoom;
         union {
-            struct {
-                uint16 water:1, :2, sky:1, :1, wind:1, unused:9, visible:1;
-            };
+        #if defined(__BIG_ENDIAN__) || defined(__PPC__) || defined(__PPC64__)
+            // En PPC los bitfields se asignan desde el MSB; invertimos el orden
+            // para que water/sky/wind/visible sigan correspondiendo a los bits
+            // del valor little-endian leido y swapeado por Stream::read().
+            struct { uint16 visible:1, unused:9, wind:1, :1, sky:1, :2, water:1; };
+        #else
+            struct { uint16 water:1, :2, sky:1, :1, wind:1, unused:9, visible:1; };
+        #endif
             uint16 value;
         } flags;
         uint8   waterScheme;
@@ -4786,6 +4791,26 @@ namespace TR {
         }
         void prepare() {
             if (version == VER_TR1_PC) fixEndianPC();
+
+        // remove unavailable sprites (check EGYPT.PHD)
+        // must run AFTER fixEndianPC so sprite indices are not byte-swapped
+            for (int roomIndex = 0; roomIndex < roomsCount; roomIndex++) {
+                Room::Data &data = rooms[roomIndex].data;
+
+                int i = 0;
+                while (i < data.sCount)
+                    if (data.sprites[i].vertexIndex >= data.vCount || data.sprites[i].texture >= spriteTexturesCount) {
+                        LOG("! room %d has wrong sprite %d (v:%d/%d t:%d/%d)\n", roomIndex, i, data.sprites[i].vertexIndex, data.vCount, data.sprites[i].texture, spriteTexturesCount);
+                        data.sprites[i] = data.sprites[--data.sCount];
+                    } else
+                        i++;
+
+                if (!data.sCount && data.sprites) {
+                    delete[] data.sprites;
+                    data.sprites = NULL;
+                }
+            }
+
             if (version == VER_TR1_PC) {
             // DOS 6-bit -> 8-bit per component
                 ASSERT(palette);
@@ -6357,24 +6382,8 @@ namespace TR {
                 s.transp = 1;
             }
 
-        // remove unavailable sprites (check EGYPT.PHD)
-            for (int roomIndex = 0; roomIndex < roomsCount; roomIndex++) {
-                Room::Data &data = rooms[roomIndex].data;
-                
-                int i = 0;
-                while (i < data.sCount)
-                    if (data.sprites[i].vertexIndex >= data.vCount || data.sprites[i].texture >= spriteTexturesCount) {
-                        LOG("! room %d has wrong sprite %d (v:%d/%d t:%d/%d)\n", roomIndex, i, data.sprites[i].vertexIndex, data.vCount, data.sprites[i].texture, spriteTexturesCount);
-                        ASSERT(false);
-                        data.sprites[i] = data.sprites[--data.sCount];
-                    } else
-                        i++;
-
-                if (!data.sCount && data.sprites) {
-                    delete[] data.sprites;
-                    data.sprites = NULL;
-                }
-            }
+            // Sprite validation is done in prepare() AFTER fixEndianPC()
+            // (on PS3 Big-Endian the raw sprite values are byte-swapped until then)
         }
 
         void readAnimTex(Stream &stream) {
@@ -6736,7 +6745,7 @@ namespace TR {
 
                 case FloorData::TRIGGER :
                     fd++;
-                    do {} while (!(*fd++).triggerCmd.end);
+                    { int guard = 0; do { if (guard++ > 64) break; } while (!(*fd++).triggerCmd.end); }
                     break;
 
                 case FloorData::LAVA :
@@ -6826,7 +6835,8 @@ namespace TR {
         // check horizontal
             int16 prevRoom = roomIndex;
 
-            while (1) { // Let's Rock!
+            int guard = 0;
+            while (guard++ < 64) { // Let's Rock!
                 Room &room = rooms[roomIndex];
 
                 int sx = (x - room.info.x) / 1024;
@@ -6842,12 +6852,14 @@ namespace TR {
             };
 
         // check vertical
-            while (sector->roomAbove != NO_ROOM && y < sector->ceiling * 256) {
+            guard = 0;
+            while (sector->roomAbove != NO_ROOM && y < sector->ceiling * 256 && guard++ < 64) {
                 Room &room = rooms[roomIndex = sector->roomAbove];
                 sector = room.getSector((x - room.info.x) / 1024, (z - room.info.z) / 1024);
             }
 
-            while (sector->roomBelow != NO_ROOM && y >= sector->floor * 256) {
+            guard = 0;
+            while (sector->roomBelow != NO_ROOM && y >= sector->floor * 256 && guard++ < 64) {
                 Room &room = rooms[roomIndex = sector->roomBelow];
                 sector = room.getSector((x - room.info.x) / 1024, (z - room.info.z) / 1024);
             }
@@ -6861,7 +6873,8 @@ namespace TR {
             int dx = x & 1023;
             int dz = z & 1023;
 
-            while (sector->roomBelow != NO_ROOM) {
+            int roomGuard = 0;
+            while (sector->roomBelow != NO_ROOM && roomGuard++ < 64) {
                 Room &room = rooms[sector->roomBelow];
                 if (roomIndex)
                     *roomIndex = sector->roomBelow;
@@ -6876,7 +6889,9 @@ namespace TR {
             FloorData *fd = &floors[sector->floorIndex];
             FloorData::Command cmd;
 
+            int fdGuard = 0;
             do {
+                if (fdGuard++ > 64) break;
                 cmd = (*fd++).cmd;
                 
                 switch (cmd.func) {
@@ -6927,7 +6942,9 @@ namespace TR {
                     case FloorData::TRIGGER :  {
                         fd++;
                         FloorData::TriggerCommand trigCmd;
+                        int trigGuard = 0;
                         do {
+                            if (trigGuard++ > 64) break;
                             trigCmd = (*fd++).triggerCmd;
                             if (trigCmd.action != Action::ACTIVATE)
                                 continue;
@@ -6950,7 +6967,8 @@ namespace TR {
             int dz = z & 1023;
 
             ASSERT(sector);
-            while (sector->roomAbove != NO_ROOM) {
+            int roomGuard = 0;
+            while (sector->roomAbove != NO_ROOM && roomGuard++ < 64) {
                 Room &room = rooms[sector->roomAbove];
                 sector = room.getSector((x - room.info.x) / 1024, (z - room.info.z) / 1024);
             }
@@ -6963,7 +6981,9 @@ namespace TR {
             FloorData *fd = &floors[sector->floorIndex];
             FloorData::Command cmd;
 
+            int fdGuard = 0;
             do {
+                if (fdGuard++ > 64) break;
                 cmd = (*fd++).cmd;
                 
                 switch (cmd.func) {
@@ -7014,7 +7034,9 @@ namespace TR {
                     case FloorData::TRIGGER :  {
                         fd++;
                         FloorData::TriggerCommand trigCmd;
+                        int trigGuard = 0;
                         do {
+                            if (trigGuard++ > 64) break;
                             trigCmd = (*fd++).triggerCmd;
                             if (trigCmd.action != Action::ACTIVATE)
                                 continue;
@@ -7037,8 +7059,9 @@ namespace TR {
             Room *room = &rooms[roomIndex];
             Room::Sector *sector = room->getSector((x - room->info.x) / 1024, (z - room->info.z) / 1024);
 
+            int guard = 0;
             if (room->flags.water) { // go up to the air
-                while (sector->roomAbove != NO_ROOM) {
+                while (sector->roomAbove != NO_ROOM && guard++ < 64) {
                     room = &rooms[sector->roomAbove];
                     if (!room->flags.water)
                         return sector;
@@ -7046,7 +7069,7 @@ namespace TR {
                     sector = room->getSector((x - room->info.x) / 1024, (z - room->info.z) / 1024);
                 }
             } else { // go down to the water
-                while (sector->roomBelow != NO_ROOM) {
+                while (sector->roomBelow != NO_ROOM && guard++ < 64) {
                     room   = &rooms[roomIndex = sector->roomBelow];
                     sector = room->getSector((x - room->info.x) / 1024, (z - room->info.z) / 1024);
                     if (room->flags.water)

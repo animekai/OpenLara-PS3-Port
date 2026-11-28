@@ -1,296 +1,136 @@
-# 🎮 OpenLara PS3 Port
+# OpenLara PS3 Port
 
-[![PS3](https://img.shields.io/badge/Platform-PlayStation%203-blue)](https://www.playstation.com/)
-[![PSL1GHT](https://img.shields.io/badge/SDK-PSL1GHT-green)](https://github.com/ps3dev/PSL1GHT)
-[![C++](https://img.shields.io/badge/Language-C%2B%2B-orange)](https://isocpp.org/)
-[![Status](https://img.shields.io/badge/Status-WIP-yellow)]()
+Port no oficial de [OpenLara](https://github.com/XProger/OpenLara) (motor de Tomb Raider I) a **PlayStation 3** con **PSL1GHT**, SDL2 y renderizador por software (`_GAPI_SW`). Probado en **PS3 Super Slim con HEN**.
 
-Port no oficial de **OpenLara** (reimplementación open-source del motor de *Tomb Raider 1*) a **PlayStation 3** usando el SDK libre **PSL1GHT** y renderizador por software (`_GAPI_SW`).
-
-> ⚠️ **Estado actual: WIP (Work In Progress).** Lara ya camina y gira a velocidad normal, pero el salto no funciona y el juego se congela tras unos minutos. **No es jugable de principio a fin todavía.**
+> **Estado: v0.1 en desarrollo.** El juego arranca, se mueve y es jugable en `LEVEL1`. Quedan por validar en hardware el acceso a la casa de Lara (`GYM`), el inicio de `LEVEL2` y la natación en la piscina. **No dar por terminado el juego completo todavía.**
 
 ---
 
-## 📋 Tabla de contenidos
+## Lo que ya funciona
 
-- [🎯 Objetivo del proyecto](#-objetivo-del-proyecto)
-- [✅ Metas completadas](#-metas-completadas)
-- [🚧 Metas pendientes](#-metas-pendientes)
-- [🏗️ Arquitectura del port](#️-arquitectura-del-port)
-- [🔧 Requisitos](#-requisitos)
-- [📦 Instalación y compilación](#-instalación-y-compilación)
-- [📁 Estructura de archivos](#-estructura-de-archivos)
-- [🕹️ Controles](#️-controles)
-- [🐛 Bugs conocidos](#-bugs-conocidos)
-- [🤖 Desarrollo asistido por IA](#-desarrollo-asistido-por-ia)
-- [📚 Proyectos y herramientas usadas](#-proyectos-y-herramientas-usadas)
-- [🙏 Créditos](#-créditos)
-- [📜 Licencia](#-licencia)
+- Arranque a 1280x720, audio SDL2 a 44,1 kHz y mando DualShock 3.
+- Carga de `.PHD` desde `/dev_hdd0/game/OPENLARA0/USRDIR/data/level/`.
+- Lectura **Big-Endian** correcta de niveles TR1 (`fixEndianPC()`, bitfields de `Room::Flags`, sprites y texturas).
+- Fondos RGBA del menú/título y pantalla de carga del GYM (`GYMLOAD.PCX`, 640x480).
+- Menú de trucos: `LEVEL SELECT`, `TELEPORT`, `FPS` (20/30/60), `INF HP` y `CLOSE`.
+- Teleports a palancas: buscan la entidad `SWITCH` real en el `.PHD`, colocan a Lara delante y mirando hacia ella. Por ahora solo `LEVEL1` tiene 2 teleports asignados.
+- Salida de emergencia a XMB con **SELECT + START** (tiene prioridad incluso con el menú abierto).
+- Logs con `PKG_FILE_NAME=`, timestamps, etapa actual y **heartbeat cada 500 ms**.
+- Publicación automática por FTP: `make pkg` borra los PKG anteriores de OpenLara en la PS3 y sube el nuevo.
 
----
+## Pendiente de validación
 
-## 🎯 Objetivo del proyecto
-
-Portar **OpenLara** (motor open-source de Tomb Raider 1, originalmente por [XProger](https://github.com/XProger/OpenLara)) a **PlayStation 3** usando:
-
-- **PSL1GHT** (SDK libre para PS3, homebrew)
-- **Renderizador por software** (`_GAPI_SW`) para evitar la complejidad de RSX/OpenGL ES
-- **SDL2** para video, audio e input
-- **libvorbis/ogg** para audio, **libpng** para texturas, **libgcm** para RSX
-
-El objetivo final es tener **Tomb Raider 1 jugable de principio a fin** en PS3 con HEN, sin necesidad de hardware modificado.
+- Congelación al entrar en `GYM` (casa de Lara) y al iniciar `LEVEL2`; el log marca la última etapa con `stage=INIT_ENT_*` / `stage=UPDATE_*`.
+- Natación en la piscina y fondos negros en algunas habitaciones.
+- Salto y botones de acción, guardado de partida, videos `.RPL` y modo Demo.
 
 ---
 
-## ✅ Metas completadas
+## Compilación
 
-| Meta | Estado | Notas |
-|------|--------|-------|
-| Compilación con `powerpc64-ps3-elf-g++` | ✅ | Toolchain PSL1GHT funcional |
-| Empaquetado `.pkg` firmado | ✅ | `make pkg` genera `.pkg` instalable |
-| Arranque y salida HDMI (1280x720) | ✅ | SDL2 + framebuffer |
-| Carga de `LEVEL1.PHD` (2.5 MB) | ✅ | Desde `/dev_hdd0/game/OPENLARA0/USRDIR/data/` |
-| Renderizado 3D por software | ✅ | ~1600 triángulos/cuadro, 25-30 FPS |
-| Corrección de endianness (Big-Endian PPC64) | ✅ | `fixEndianPC()` con `swap16Arr`/`swap32Arr` |
-| Carga de `FloorData` y colisión | ✅ | `secI=0x007B`, `floorY=3072`, `stand=1` |
-| Lara de pie, camina, gira | ✅ | Velocidad normal (~47 u/frame) |
-| Audio SDL2 (44.1 kHz) | ✅ | Música ambiental de cueva |
-| Controles DualShock 3 (mapeo básico) | ✅ | Sticks, D-Pad, botones |
-| Fix `fixed::operator float()` | ✅ | `value / 65536.0f` en vez de `H + L/65535` |
-
----
-
-## 🚧 Metas pendientes
-
-| Meta | Estado | Prioridad |
-|------|--------|-----------|
-| **Salto funcional** (`jkX`) | ❌ | 🔴 Alta |
-| **Cuelgue tras 2-5 min** | ❌ | 🔴 Alta |
-| **Botones de acción** (`jkA`, `jkB`, `jkY`) | ⚠️ | 🔴 Alta |
-| Menú de Game Over / Load Game | ❌ | 🟡 Media |
-| Pantallas de carga `.PNG` | ❌ | 🟡 Media |
-| Videos `.RPL` | ❌ | 🟢 Baja |
-| Sprites de rooms 10/26 (BE) | ⚠️ | 🟢 Baja |
-| Modo Demo/Attract | ❌ | 🟢 Baja |
-| Música de fondo (no solo ambiente) | ❌ | 🟢 Baja |
-| Guardado/carga de partida | ❌ | 🟢 Baja |
-
----
-
-## 🏗️ Arquitectura del port
-
-
-### Doble paquete PKG
-
-Para evitar re-empaquetar los assets (niveles, música) en cada prueba:
-
-| Paquete | Contenido | Peso | Cuándo se actualiza |
-|---------|-----------|------|---------------------|
-| `OpenLara-PS3_Extra.pkg` | Assets (`USRDIR/data/`) | ~50 MB | Rara vez |
-| `OpenLara-PS3_v0.2_MMDD-HHMM.pkg` | Código (`EBOOT.BIN`) | ~2.5 MB | Cada build |
-
-Ambos con el **mismo Title ID** (`OPENLARA0`). El `Extra.pkg` se instala una vez; el `v0.2.pkg` se actualiza en cada iteración.
-
----
-
-## 🔧 Requisitos
-
-### Hardware
-
-- **PlayStation 3** (Super Slim, Slim o Fat) con **HEN** (Homebrew Enabler) instalado
-- **DualShock 3** (o Sixaxis)
-- **Monitor/TV** con HDMI (probado a 1280x720)
-- **FTP** habilitado en la PS3 (para transferir logs, opcional)
-
-### Software (PC con WSL/Linux)
-
-- **WSL Ubuntu** (o Linux nativo)
-- **Toolchain PSL1GHT** en `/usr/local/ps3dev/`:
-  - `powerpc64-ps3-elf-g++`
-  - `sfo`, `pkg`, `package_finalize`
-  - `/usr/local/ps3dev/ppu_rules`
-- **SDL2** para PS3 (PSL1GHT port)
-- **libvorbis**, **libogg**, **libpng**, **libgcm**
-- **Git** (para clonar el repo)
-- **Python 3** (para scripts de parcheo)
-
-### Assets del juego
-
-- **`LEVEL1.PHD`** (y los 21 niveles de TR1 PC) — **NO incluidos** por copyright
-- **Música `.ogg`** (56 pistas) — **NO incluidas** por copyright
-- **Videos `.RPL`** (11 videos) — **NO incluidos** por copyright
-
-> **⚠️ Importante:** Este repo **solo contiene el código**. Los assets de Tomb Raider 1 son propiedad de Square Enix / Crystal Dynamics. **Debes obtenerlos por tu cuenta** (copia legal del juego original).
-
----
-
-## 📦 Instalación y compilación
-
-### 1. Clonar el repo
+La toolchain y las librerías deben estar instaladas y `PSL1GHT` debe apuntar a la carpeta que contiene `ppu_rules`:
 
 ```bash
-git clone https://github.com/animekai/OpenLara-PS3-Port.git
-cd OpenLara-PS3-Port
-# Ver instrucciones en https://github.com/ps3dev/PSL1GHT
-mkdir -p pkg_extra/USRDIR/data/level/1
-mkdir -p pkg_extra/USRDIR/data/audio/1
-mkdir -p pkg_extra/USRDIR/data/video/1
+export PS3DEV=/mnt/f/ps3toolchain
+export PSL1GHT=/mnt/f/psl1ght          # o la ruta real de tu instalación
+export PORTLIBS=/ruta/a/portlibs/ppu
+export PATH="$PATH:$PS3DEV/bin:$PS3DEV/ppu/bin:$PS3DEV/spu/bin:$PSL1GHT/bin"
 
-# Copia los 21 niveles .PHD a pkg_extra/USRDIR/data/level/1/
-# Copia las 56 pistas .ogg a pkg_extra/USRDIR/data/audio/1/
-# Copia los 11 videos .RPL a pkg_extra/USRDIR/data/video/1/
-cd /mnt/f/OpenLara-PS3
-make pkg
-Genera out/OpenLara-PS3_v0.2_MMDD-HHMM.pkg (código) y, si es la primera vez, out/OpenLara-PS3_Extra.pkg (assets).
-5. Instalar en PS3
-Copia los .pkg a un USB (FAT32) en /PS3/UPDATE/ o /PKG/
+make -j2      # compila
+make pkg      # empaqueta, respalda y publica por FTP
+```
 
-En la PS3: Package Manager → Install Package Files → USB
+`make pkg` genera:
 
-Instala primero OpenLara-PS3_Extra.pkg, luego OpenLara-PS3_v0.2_MMDD-HHMM.pkg
+- `out/OpenLara_PS3_v0.1_MMDD-HHMM.pkg`
+- Título interno: `OpenLara PS3 Port v0.1 (MMDD-HHMM)`
+- Copia de seguridad en `backups/`
+- Subida a `/dev_hdd0/packages/` en `192.168.100.82`; `ps3/ftp_publish.py` elimina primero los `OpenLara_PS3_v*.pkg` anteriores.
 
-Arranca desde el XMB (icono de OpenLara)
-6. Logs
-El juego escribe un log en:
+> La versión se mantiene en **v0.1**. No subir a v0.2/v0.3 sin autorización.
 
-text
-/dev_hdd0/openlara_ps3/openlara.log
-Extráelo por FTP:
+## Instalación y datos
 
-bash
-curl -s "ftp://<IP_PS3>/dev_hdd0/openlara_ps3/openlara.log" -o openlara.log
-📁 Estructura de archivos
-text
-OpenLara-PS3/
-├── src/                    # Código del motor OpenLara
-│   ├── format.h            # Carga de niveles, endianness
-│   ├── lara.h              # Lógica de Lara
-│   ├── game.h              # Bucle principal
-│   ├── animation.h         # Animaciones
-│   ├── core.h              # Core, deltaTime
-│   ├── controller.h        # Controladores
-│   ├── level.h             # Niveles
-│   ├── sound.h             # Audio
-│   ├── input.h             # Input
-│   └── ...
-├── ps3/                    # Código de plataforma PS3
-│   ├── ps3_main.cpp        # main(), SDL2, input
-│   └── ps3_log.h           # Logging
-├── pkg_extra/              # Assets (NO en git)
-│   └── USRDIR/data/
-│       ├── level/1/        # 21 niveles .PHD
-│       ├── audio/1/        # 56 pistas .ogg
-│       └── video/1/        # 11 videos .RPL
-├── out/                    # PKGs generados (NO en git)
-├── backups_funcionales/    # Backups (NO en git)
-├── Makefile                # Build
-├── README.md               # Este archivo
-└── .gitignore              # Excluye assets, PKGs, backups
+Los assets no van dentro del PKG. Se instalan una vez en:
+
+```
+/dev_hdd0/game/OPENLARA0/USRDIR/data/
+├── level/      # TITLE.PHD, LEVEL1.PHD, GYM.PHD, LEVEL2.PHD, ...
+├── audio/      # pistas .ogg
+├── textures/   # GYMLOAD.PCX y texturas del juego
+└── video/      # .RPL
+```
+
+El caché y las partidas van en `/dev_hdd0/openlara_ps3/`.
+
+Instala el PKG con Package Manager o con webMAN MOD:
+
+```
+http://192.168.100.82/install.ps3/dev_hdd0/packages/OpenLara_PS3_v0.1_MMDD-HHMM.pkg
+```
 
 ---
 
-## 🕹️ Controles
+## Controles
 
-### Mapeo actual (DualShock 3)
+| Mando | Acción |
+|-------|--------|
+| Stick izquierdo / D-Pad | Moverse y girar |
+| Stick derecho | Cámara |
+| X | Acción / confirmar menú |
+| □ | Saltar |
+| △ | Armas / inventario |
+| O | Rodar / volver en el menú |
+| L1 / R1 | Mirar / caminar |
+| L2 / R2 | Paso lateral |
+| START | Abrir/cerrar menú de trucos |
+| SELECT + START | Salir al XMB |
 
-| Botón PS3 | Acción TR1 | Estado |
-|-----------|-----------|--------|
-| **Stick izquierdo** | Mover / girar | ✅ |
-| **Stick derecho** | Cámara libre | ✅ |
-| **D-Pad** | Mover (alternativo) | ✅ |
-| **×** (botón 14) | Acción | ⚠️ |
-| **□** (botón 15) | Saltar | ❌ **No funciona** |
-| **△** (botón 12) | Sacar/guardar armas | ⚠️ |
-| **○** (botón 13) | Rodar | ⚠️ |
-| **R1** (botón 11) | Caminar | ⚠️ |
-| **L1** (botón 10) | Mirar | ⚠️ |
-| **R2/L2** (9/8) | Paso lateral | ⚠️ |
-| **Select** (0) | Inventario | ⚠️ |
-| **Start** (3) | Pausa | ⚠️ |
-
-> **⚠️ El mapeo de botones está en revisión.** Algunos botones no funcionan o están invertidos. **Prioridad alta.**
+Con el menú abierto Lara no recibe input; solo navegas el menú y puedes salir al XMB.
 
 ---
 
-## 🐛 Bugs conocidos
+## Diagnóstico
 
-### 🔴 Críticos
+El juego escribe `/dev_hdd0/openlara_ps3.log`:
 
-1. **Salto no funciona.** Presionar □ no hace que Lara salte. **Mapeo de botones o `ANIM_CMD_JUMP` pendiente.**
-2. **Cuelgue tras 2-5 min.** El motor se congela (HEARTBEAT sigue, pero el juego no responde). **Posible bucle en `Game::update()` o `getFloor`/`getSector`.**
+```
+PKG_FILE_NAME=OpenLara_PS3_v0.1_MMDD-HHMM.pkg
+[12:34:56] [v0.1 (MMDD-HHMM)] INICIO ...
+[12:34:56] [v0.1 (MMDD-HHMM)] [HEARTBEAT] stage=MAIN_LOOP
+```
 
-### 🟡 Medios
+Para bajarlo o borrarlo:
 
-3. **Botones de acción invertidos.** Rodar hacia atrás en vez de adelante.
-4. **Sprites de rooms 10/26 mal en BE.** Avisos `! room X has wrong sprite 0`. No afecta al gameplay.
-5. **Modo Demo/Attract** se activa a los ~8s de inactividad.
+```bash
+curl -s "ftp://192.168.100.82:21/dev_hdd0/openlara_ps3.log" -o openlara.log
+curl -s "ftp://192.168.100.82:21/dev_hdd0/openlara_ps3.log" -Q "DELE /dev_hdd0/openlara_ps3.log"
+```
 
-### 🟢 Menores
+Comandos útiles de webMAN MOD (puerto 80):
 
-6. **Pantallas de carga `.PNG` no se muestran.** Omitidas temporalmente.
-7. **Videos `.RPL` no se reproducen.** Omitidos temporalmente.
-8. **Música de fondo no suena.** Solo ambiente.
-
----
-
-## 🤖 Desarrollo asistido por IA
-
-Este port fue desarrollado con **asistencia de IA** (vibecoding) usando:
-
-- **Gemini** (Google) — análisis de código, diagnóstico de bugs, propuestas de fix
-- **DeepSeek** — revisión de código, generación de parches, análisis de logs
-
-**Metodología:** iteración rápida con logs de telemetría, diagnóstico de causa raíz, fix quirúrgico, verificación en emulador (RPCS3) y hardware real (PS3 Super Slim con HEN).
-
-**Nota:** La IA **no reemplaza** el conocimiento del motor. Los bugs de endianness (Big-Endian PPC64 vs Little-Endian PC) requirieron análisis manual y verificación con logs.
+| Acción | URL |
+|--------|-----|
+| Salir al XMB | `http://192.168.100.82/xmb.ps3$exit` |
+| Reiniciar | `http://192.168.100.82/restart.ps3` |
+| Apagar | `http://192.168.100.82/shutdown.ps3` |
 
 ---
 
-## 📚 Proyectos y herramientas usadas
+## Estructura del repo
 
-### Proyecto original
+```
+src/                 motor OpenLara (format.h, level.h, game.h, gapi/sw.h, ...)
+ps3/                 plataforma: ps3_main.cpp, ps3_log.h, ps3_menu.h, ftp_publish.py
+pkg/                 ICON0.PNG, PIC1.PNG, SND0.AT3 (plantilla del PKG)
+backups/             PKGs locales (no se suben al repo)
+DATA/                assets y doblaje local (no se suben al repo ni por FTP sin permiso)
+out/                 PKGs generados (ignorado)
+Makefile             compilación, empaquetado y publicación
+```
 
-- **[OpenLara](https://github.com/XProger/OpenLara)** por [XProger](https://github.com/XProger) — reimplementación open-source del motor de Tomb Raider 1.
+## Assets y licencia
 
-### SDK y librerías
+Los niveles, audio, videos y texturas de Tomb Raider I **no están incluidos**: son propiedad de Square Enix / Crystal Dynamics y debes obtenerlos de una copia legal. El código del port sigue la licencia del proyecto OpenLara original.
 
-- **[PSL1GHT](https://github.com/ps3dev/PSL1GHT)** — SDK libre para PS3.
-- **[SDL2](https://www.libsdl.org/)** — video, audio, input.
-- **[libvorbis](https://xiph.org/vorbis/) / [libogg](https://xiph.org/ogg/)** — audio Ogg Vorbis.
-- **[libpng](http://www.libpng.org/)** — texturas PNG.
-- **[libgcm](https://github.com/ps3dev/PSL1GHT)** — RSX (no usado en este port, renderizado software).
-
-### Herramientas de desarrollo
-
-- **WSL Ubuntu** — entorno de compilación.
-- **RPCS3** — emulador de PS3 (para pruebas rápidas).
-- **PS3 Super Slim + HEN** — hardware real (para validación final).
-- **Git** — control de versiones.
-
----
-
-## 🙏 Créditos
-
-- **XProger** — OpenLara original.
-- **PSL1GHT team** — SDK para PS3.
-- **Gemini + DeepSeek** — asistencia IA en el port.
-- **Comunidad PS3 homebrew** — documentación y soporte.
-
----
-
-## 📜 Licencia
-
-Este port se distribuye bajo la **misma licencia que OpenLara original** (ver [LICENSE](LICENSE) en el repo original).
-
-**Los assets de Tomb Raider 1** (niveles, música, videos) **son propiedad de Square Enix / Crystal Dynamics** y **NO están incluidos** en este repo. Debes obtenerlos por tu cuenta (copia legal del juego original).
-
----
-
-## 📞 Contacto
-
-- **GitHub:** [animekai](https://github.com/animekai)
-- **Repo:** [OpenLara-PS3-Port](https://github.com/animekai/OpenLara-PS3-Port)
-
----
-
-**⭐ Si te gusta el proyecto, dale una estrella en GitHub!**
+Créditos: [XProger](https://github.com/XProger/OpenLara) (OpenLara), PSL1GHT team (SDK) y comunidad homebrew de PS3.

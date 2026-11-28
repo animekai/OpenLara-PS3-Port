@@ -48,4 +48,6 @@ static inline int ps3HeartbeatThread(void *data) {
     return 0;
 }
 static inline void ps3HeartbeatStart() { SDL_CreateThread(ps3HeartbeatThread, "heartbeat", NULL); }
+// called from level.h render path to pinpoint the exact freeze location
+static inline void ps3RenderStage(const char *s) { ps3SetStage(s); }
 #endif

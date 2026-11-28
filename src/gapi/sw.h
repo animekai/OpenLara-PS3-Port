@@ -174,10 +174,30 @@ namespace GAPI {
     ColorSW *swColor;
     DepthSW *swDepth;
     short4  swClipRect;
+    static ColorSW *swBackbuffer;
+    static int      swTargetW, swTargetH;
+    static int      swDepthW, swDepthH;
+    static bool     swRGBAMode;
+
+    void ensureDepth(int width, int height) {
+        if (width <= swDepthW && height <= swDepthH) return;
+        delete[] swDepth;
+        swDepthW = width;
+        swDepthH = height;
+        swDepth = new DepthSW[swDepthW * swDepthH];
+    }
+
+    void setBackbuffer(ColorSW *buf, int width, int height) {
+        swBackbuffer = buf;
+        swTargetW = width;
+        swTargetH = height;
+        swColor = buf;
+        ensureDepth(width, height);
+    }
 
     struct VertexSW {
         int32 x, y, z, w;
-        int32 u, v, l;
+        int32 u, v, l, a; // a = vertex alpha, interpolado en 16.16
 
         inline VertexSW operator + (const VertexSW &p) const {
             VertexSW ret;
@@ -188,6 +208,7 @@ namespace GAPI {
             ret.u = u + p.u;
             ret.v = v + p.v;
             ret.l = l + p.l;
+            ret.a = a + p.a;
             return ret;
         }
 
@@ -200,6 +221,7 @@ namespace GAPI {
             ret.u = u - p.u;
             ret.v = v - p.v;
             ret.l = l - p.l;
+            ret.a = a - p.a;
             return ret;
         }
 
@@ -212,6 +234,7 @@ namespace GAPI {
             ret.u = u * s;
             ret.v = v * s;
             ret.l = l * s;
+            ret.a = a * s;
             return ret;
         }
 
@@ -224,6 +247,7 @@ namespace GAPI {
             ret.u = u / s;
             ret.v = v / s;
             ret.l = l / s;
+            ret.a = a / s;
             return ret;
         }
     };
@@ -237,6 +261,8 @@ namespace GAPI {
         LOG("Renderer : %s\n", "Software");
         LOG("Version  : %s\n", "0.1");
         swDepth = NULL;
+        swDepthW = swDepthH = 0;
+        swRGBAMode = false;
     }
 
     void deinit() {
@@ -249,7 +275,11 @@ namespace GAPI {
 
     void resize() {
         delete[] swDepth;
-        swDepth = new DepthSW[Core::width * Core::height];
+        swDepth = NULL;
+        swDepthW = swDepthH = 0;
+        swTargetW = Core::width;
+        swTargetH = Core::height;
+        ensureDepth(Core::width, Core::height);
     }
 
     inline mat4::ProjRange getProjRange() {
@@ -269,8 +299,8 @@ namespace GAPI {
     }
 
     bool beginFrame() {
-        if (!swDepth && Core::width > 0 && Core::height > 0) swDepth = new DepthSW[Core::width * Core::height];
-        if (swDepth) memset(swDepth, 0xFF, Core::width * Core::height * sizeof(DepthSW));
+        ensureDepth(swTargetW > 0 ? swTargetW : Core::width, swTargetH > 0 ? swTargetH : Core::height);
+        if (swDepth) memset(swDepth, 0xFF, swDepthW * swDepthH * sizeof(DepthSW));
         return true;
     }
 
@@ -278,19 +308,46 @@ namespace GAPI {
 
     void resetState() {}
 
-    void bindTarget(Texture *texture, int face) {}
+    void bindTarget(Texture *texture, int face) {
+        if (texture && (texture->opt & OPT_TARGET)) {
+            swColor = (ColorSW*)texture->memory;
+            swTargetW = texture->width;
+            swTargetH = texture->height;
+        } else {
+            swColor = swBackbuffer;
+            swTargetW = Core::width;
+            swTargetH = Core::height;
+        }
+        ensureDepth(swTargetW, swTargetH);
+    }
 
     void discardTarget(bool color, bool depth) {}
 
-    void copyTarget(Texture *dst, int xOffset, int yOffset, int x, int y, int width, int height) {}
+    void copyTarget(Texture *dst, int xOffset, int yOffset, int x, int y, int width, int height) {
+        if (!dst || !dst->memory || !swColor) return;
+        for (int j = 0; j < height; j++) {
+            int sy = y + j;
+            int dy = yOffset + j;
+            if (sy < 0 || sy >= swTargetH || dy < 0 || dy >= dst->height) continue;
+            int sx = x;
+            int dx = xOffset;
+            int n = width;
+            if (sx < 0) { dx -= sx; n += sx; sx = 0; }
+            if (dx < 0) { sx -= dx; n += dx; dx = 0; }
+            if (sx + n > swTargetW) n = swTargetW - sx;
+            if (dx + n > dst->width) n = dst->width - dx;
+            if (n > 0) memcpy((uint8*)dst->memory + (dy * dst->width + dx) * 4,
+                              swColor + (sy * swTargetW + sx), n * sizeof(ColorSW));
+        }
+    }
 
     void setVSync(bool enable) {}
 
     void waitVBlank() {}
 
     void clear(bool color, bool depth) {
-        if (color) {
-            memset(swColor, 0x00, Core::width * Core::height * sizeof(ColorSW));
+        if (color && swColor && swTargetW > 0 && swTargetH > 0) {
+            memset(swColor, 0x00, swTargetW * swTargetH * sizeof(ColorSW));
         }
 
         if (depth) {
@@ -304,9 +361,9 @@ namespace GAPI {
 
     void setScissor(const short4 &s) {
         swClipRect.x = s.x;
-        swClipRect.y = Core::active.viewport.w - (s.y + s.w);
+        swClipRect.y = swTargetH - (s.y + s.w);
         swClipRect.z = s.x + s.z;
-        swClipRect.w = Core::active.viewport.w - s.y;
+        swClipRect.w = swTargetH - s.y;
     }
 
     void setDepthTest(bool enable) {}
@@ -365,6 +422,7 @@ namespace GAPI {
         v.u += d.u;
         v.v += d.v;
         v.l += d.l;
+        v.a += d.a;
     }
 
     inline void step(VertexSW &v, const VertexSW &d, int32 count) {
@@ -372,6 +430,7 @@ namespace GAPI {
         v.u += d.u * count;
         v.v += d.v * count;
         v.l += d.l * count;
+        v.a += d.a * count;
     }
 
     // https://www.flipcode.com/archives/Texturing_As_In_Unreal.shtml
@@ -398,7 +457,10 @@ namespace GAPI {
         }
         if (x2 > swClipRect.z) x2 = swClipRect.z;
 
-        int32 i = y * Core::width;
+        int32 i = y * swTargetW;
+        Texture *rgbaTex = swRGBAMode ? Core::active.textures[sDiffuse] : NULL;
+        int tw = rgbaTex ? rgbaTex->width : 0;
+        int th = rgbaTex ? rgbaTex->height : 0;
 
     #ifdef DITHER_FILTER
         const int *dithY = uvDither + ((y & 1) * 4);
@@ -420,13 +482,42 @@ namespace GAPI {
                 uint32 v = uint32(S.v) >> 16;
             #endif
 
-                uint8 index = curTile->index[(v << 8) + u];
+                if (swRGBAMode && rgbaTex && rgbaTex->memory && tw > 0 && th > 0) {
+                    uint32 uu = u < 32767u ? u : 32767u;
+                    uint32 vv = v < 32767u ? v : 32767u;
+                    int tx = int(uu * uint32(tw - 1) / 32767u);
+                    int ty = int((32767u - vv) * uint32(th - 1) / 32767u);
+                    uint32 c = ((uint32*)rgbaTex->memory)[ty * tw + tx];
+                    int a = int(uint8(c >> 24)) * int(uint8(S.a >> 16)) / 255;
 
-                if (index != 0) {
-                    index = swLightmap[((S.l >> (16 + 3)) << 8) + index];
+                    if (a > 0) {
+                        ColorSW col = CONV_COLOR((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF);
+                        if (a >= 255) {
+                            swColor[x] = col;
+                        } else {
+                        #ifdef COLOR_FMT_888
+                            uint32 dst = swColor[x];
+                            int sr = (col >> 16) & 0xFF, sg = (col >> 8) & 0xFF, sb = col & 0xFF;
+                            int dr = (dst >> 16) & 0xFF, dg = (dst >> 8) & 0xFF, db = dst & 0xFF;
+                            swColor[x] = 0xFF000000 |
+                                         uint32(((sr * a + dr * (255 - a)) / 255) << 16) |
+                                         uint32(((sg * a + dg * (255 - a)) / 255) << 8)  |
+                                         uint32((sb * a + db * (255 - a)) / 255);
+                        #else
+                            swColor[x] = (a >= 128) ? col : swColor[x];
+                        #endif
+                        }
+                        if (swDepth) swDepth[x] = z;
+                    }
+                } else if (curTile && u < 256 && v < 256) {
+                    uint8 index = curTile->index[(v << 8) + u];
 
-                    swColor[x] = swPalette[index];
-                    if (swDepth) swDepth[x] = z;
+                    if (index != 0) {
+                        index = swLightmap[((S.l >> (16 + 3)) << 8) + index];
+
+                        swColor[x] = swPalette[index];
+                        if (swDepth) swDepth[x] = z;
+                    }
                 }
             }
 
@@ -439,6 +530,7 @@ namespace GAPI {
         int32 minY, maxY;
 
         int32 f = c.y - a.y;
+        if (f == 0) return;
         dL = (c - a) / f;
         dR = (d - b) / f;
 
@@ -509,6 +601,10 @@ namespace GAPI {
         if (b->y < swClipRect.y || t->y > swClipRect.w)
             return;
 
+        // triangulo degenerado: division por cero en PS3 (trap / freeze)
+        if (b->y == t->y)
+            return;
+
         *n = ((*b - *t) / (b->y - t->y) * (m->y - t->y)) + *t;
         n->y = m->y;
 
@@ -558,6 +654,10 @@ namespace GAPI {
         if (b->y < swClipRect.y || t->y > swClipRect.w)
             return;
 
+        // quad degenerado: evita divisiones por cero en PS3
+        if (b->y == t->y)
+            return;
+
         if (checkBackface(t, b, m) == checkBackface(t, b, o)) {
 
             VertexSW d = (*b - *t) / (b->y - t->y);
@@ -573,10 +673,16 @@ namespace GAPI {
             if (o->y != t->y) {
                 *n = *t + ((*o - *t) / (o->y - t->y) * (m->y - t->y));
                 n->y = m->y;
+            } else {
+                *n = *t;
+                n->y = m->y;
             }
 
             if (m->y != b->y) {
                 *p = *b + ((*m - *b) / (m->y - b->y) * (o->y - b->y));
+                p->y = o->y;
+            } else {
+                *p = *b;
                 p->y = o->y;
             }
 
@@ -619,7 +725,7 @@ namespace GAPI {
         swQuads.reset();
 
         mat4 swMatrix;
-        swMatrix.viewport(0.0f, (float)Core::height, (float)Core::width, -(float)Core::height, 0.0f, 1.0f);
+        swMatrix.viewport(0.0f, (float)swTargetH, (float)swTargetW, -(float)swTargetH, 0.0f, 1.0f);
         swMatrix = swMatrix * mViewProj * mModel;
 
         const bool colored = vertices[vStart + indices[iStart]].color.w == 142;
@@ -676,6 +782,7 @@ namespace GAPI {
             }
             result.w = result.w << 16;
             result.l = ((vertex.light.x * ambient) >> 8);
+            result.a = int32(vertex.light.w) << 16; // alpha interpolado para texturas RGBA
 
             applyLighting(result, vertex, c.w);
 
@@ -703,9 +810,17 @@ namespace GAPI {
     }
 
     void DIP(Mesh *mesh, const MeshRange &range) {
+        Texture *rgba = Core::active.textures[sDiffuse];
+
         if (curTile == NULL) {
-            //uint32 *tex = (uint32*)Core::active.textures[0]->memory; // TODO
-            return;
+            // textura RGBA (inventario/titulo): se rasteriza con la textura 32-bit
+            swRGBAMode = (rgba && rgba->memory && !(rgba->opt & OPT_PROXY));
+            if (!swRGBAMode) {
+                //uint32 *tex = (uint32*)rgba->memory; // TODO
+                return;
+            }
+        } else {
+            swRGBAMode = false;
         }
 
         transformLights();
@@ -716,6 +831,7 @@ namespace GAPI {
 
         if (colored) {
             curTile = (Tile8*)swGradient;
+            swRGBAMode = false;
         }
 
         for (int i = 0; i < swQuads.length; i++) {
@@ -727,6 +843,7 @@ namespace GAPI {
         }
 
         curTile = oldTile;
+        swRGBAMode = false;
     }
 
     void initPalette(Color24 *palette, uint8 *lightmap) {
