@@ -31,9 +31,9 @@ Port no oficial de [OpenLara](https://github.com/XProger/OpenLara) (motor de Tom
 La toolchain y las librerías deben estar instaladas y `PSL1GHT` debe apuntar a la carpeta que contiene `ppu_rules`:
 
 ```bash
-export PS3DEV=/mnt/f/ps3toolchain
-export PSL1GHT=/mnt/f/psl1ght          # o la ruta real de tu instalación
-export PORTLIBS=/ruta/a/portlibs/ppu
+export PS3DEV=/usr/local/ps3dev
+export PSL1GHT=/usr/local/ps3dev       # contiene ppu_rules
+# PORTLIBS por defecto = $PS3DEV/portlibs/ppu
 export PATH="$PATH:$PS3DEV/bin:$PS3DEV/ppu/bin:$PS3DEV/spu/bin:$PSL1GHT/bin"
 
 make -j2      # compila
