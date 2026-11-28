@@ -21,7 +21,7 @@ Port no oficial de [OpenLara](https://github.com/XProger/OpenLara) (motor de Tom
 
 ## Pendiente de validación
 
-- Confirmar el inicio de `LEVEL2` y el recorrido con mutantes (el log marca la última etapa con `stage=LEVEL_CTRL_<ent>_t<tipo>` si se cuelga).
+- Confirmar el inicio de `LEVEL2` y el recorrido con mutantes (detectado en `LEVEL10B`; el log marca la última etapa con `stage=ENEMY_PATH_<ent>` o `stage=LEVEL_CTRL_<ent>_t<tipo>` si se cuelga).
 - Natación en la piscina y fondos negros en algunas habitaciones.
 - Salto y botones de acción, guardado de partida, videos `.RPL` y modo Demo.
 

@@ -118,24 +118,31 @@ struct Enemy : Character {
     }
 
     bool checkPoint(int x, int z) {
+        if (box == TR::NO_BOX || box < 0 || box >= level->boxesCount)
+            return false;
+
         TR::Box &a = level->boxes[box];
         if (a.contains(x, z))
             return true;
+        if (a.overlap.index >= level->overlapsCount)
+            return false;
 
         bool big = getEntity().isBigEnemy();
-        TR::Overlap *o = &level->overlaps[a.overlap.index];
-        do {
-            TR::Box &b = level->boxes[o->boxIndex];
-            if (!b.contains(x, z))
-                continue;
-            if (big && b.overlap.blockable)
-                continue;
-            if (getZones()[o->boxIndex] == zone) {
-                int d = a.floor - b.floor;
-                if (d <= stepHeight && d >= dropHeight)
-                    return true;
+        uint16 *zones = getZones();
+
+        for (int oi = a.overlap.index; oi < level->overlapsCount; oi++) {
+            TR::Overlap &ov = level->overlaps[oi];
+            uint16 index = ov.boxIndex;
+            if (index < level->boxesCount) {
+                TR::Box &b = level->boxes[index];
+                if (b.contains(x, z) && !(big && b.overlap.blockable) && zones[index] == zone) {
+                    int d = a.floor - b.floor;
+                    if (d <= stepHeight && d >= dropHeight)
+                        return true;
+                }
             }
-        } while (!(o++)->end);
+            if (ov.end) break;
+        }
 
         return false;
     }
@@ -503,6 +510,10 @@ struct Enemy : Character {
     bool findPath(int ascend, int descend, bool big) {
         delete path;
         path = NULL;
+
+        #if defined(_OS_PS3) && defined(PS3_RENDER_TRACE)
+            { static char stage[64]; sprintf(stage, "ENEMY_PATH_%d", entity); ps3RenderStage(stage); }
+        #endif
 
         uint16 *boxes;
         uint16 count = game->findPath(ascend, descend, big, box, targetBox, getZones(), &boxes);
