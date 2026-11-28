@@ -1097,6 +1097,8 @@ struct ZoneCache {
             return 0;
 
         TR::Level *level = game->getLevel();
+        if (!level || boxStart >= level->boxesCount || boxEnd >= level->boxesCount || !zones || !boxes)
+            return 0;
         memset(parents, 0xFF, sizeof(uint16) * level->boxesCount); // fill parents by 0xFFFF
         memset(weights, 0x00, sizeof(uint16) * level->boxesCount); // zeroes weights
 
@@ -1113,7 +1115,9 @@ struct ZoneCache {
         int sx = (b.minX + b.maxX) >> 11; // box center / 1024
         int sz = (b.minZ + b.maxZ) >> 11;
 
+        int loopGuard = 0;
         while (count) {
+            if (++loopGuard > level->boxesCount * 4) return 0; // anti-bucle
             // get min weight
             int minI  = 0;
             int minW = weights[nodes[minI]];
@@ -1133,8 +1137,10 @@ struct ZoneCache {
             if (cur == boxStart) {
                 count = 0;
                 while (cur != boxEnd) {
+                    if (count >= level->boxesCount - 1) return 0;
                     nodes[count++] = cur;
                     cur = parents[cur];
+                    if (cur == TR::NO_BOX || cur >= level->boxesCount) return 0; // padre corrupto
                 }
                 nodes[count++] = cur;
                 *boxes = nodes;
@@ -1142,38 +1148,35 @@ struct ZoneCache {
             }
 
             // add overlap boxes
-            TR::Box &b = game->getLevel()->boxes[cur];
-            TR::Overlap *overlap = &level->overlaps[b.overlap.index];
+            TR::Box &b = level->boxes[cur];
+            if (b.overlap.index >= level->overlapsCount) continue;
 
-            do {
-                uint16 index = overlap->boxIndex;
-                // unvisited yet
-                if (parents[index] != 0xFFFF)
-                    continue;
-                // has same zone
-                if (zones[index] != zone)
-                    continue;
-                // check passability
-                if (big && level->boxes[index].overlap.blockable)
-                    continue;
-                // check blocking (doors)
-                if (level->boxes[index].overlap.block)
-                    continue;
-                // check for height difference
-                int d = level->boxes[index].floor - b.floor;
-                if (d > ascend || d < descend)
-                    continue;
-                
-                int dx = sx - ((b.minX + b.maxX) >> 11);
-                int dz = sz - ((b.minZ + b.maxZ) >> 11);
-                int w = abs(dx) + abs(dz);
+            for (int oi = b.overlap.index; oi < level->overlapsCount; oi++) {
+                TR::Overlap &ov = level->overlaps[oi];
+                uint16 index = ov.boxIndex;
+                bool valid = index < level->boxesCount;
 
-                ASSERT(count < level->boxesCount);
-                nodes[count++] = index;
-                parents[index] = cur;
-                weights[index] = weights[cur] + w;
+                if (valid && parents[index] == 0xFFFF && zones[index] == zone &&
+                    !(big && level->boxes[index].overlap.blockable) &&
+                    !level->boxes[index].overlap.block) {
+                    int d = level->boxes[index].floor - b.floor;
+                    valid = d <= ascend && d >= descend;
+                } else
+                    valid = false;
 
-            } while (!(overlap++)->end);
+                if (valid) {
+                    int dx = sx - ((b.minX + b.maxX) >> 11);
+                    int dz = sz - ((b.minZ + b.maxZ) >> 11);
+                    int w = abs(dx) + abs(dz);
+
+                    if (count >= level->boxesCount) break;
+                    nodes[count++] = index;
+                    parents[index] = cur;
+                    weights[index] = weights[cur] + w;
+                }
+
+                if (ov.end) break;
+            }
         }
 
         return 0;

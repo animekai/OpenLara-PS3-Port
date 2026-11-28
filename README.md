@@ -16,11 +16,12 @@ Port no oficial de [OpenLara](https://github.com/XProger/OpenLara) (motor de Tom
 - Teleports a palancas: buscan la entidad `SWITCH` real en el `.PHD`, colocan a Lara delante y mirando hacia ella. Por ahora solo `LEVEL1` tiene 2 teleports asignados.
 - Salida de emergencia a XMB con **SELECT + START** (tiene prioridad incluso con el menú abierto).
 - Logs con `PKG_FILE_NAME=`, timestamps, etapa actual y **heartbeat cada 500 ms**.
+- Guardas anti-bucle en el pathfinding de enemigos (`ZoneCache::findPath`) y índices de cajas/overlaps validados, para evitar cuelgues de mutantes al cambiar de nivel.
 - Publicación automática por FTP: `make pkg` borra los PKG anteriores de OpenLara en la PS3 y sube el nuevo.
 
 ## Pendiente de validación
 
-- Confirmar el inicio de `LEVEL2` (el log marca la última etapa con `stage=INIT_ENT_*` / `stage=UPDATE_*` si se cuelga).
+- Confirmar el inicio de `LEVEL2` y el recorrido con mutantes (el log marca la última etapa con `stage=LEVEL_CTRL_<ent>_t<tipo>` si se cuelga).
 - Natación en la piscina y fondos negros en algunas habitaciones.
 - Salto y botones de acción, guardado de partida, videos `.RPL` y modo Demo.
 

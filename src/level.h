@@ -469,11 +469,13 @@ struct Level : IGame {
     }
 
     virtual uint16 getRandomBox(uint16 zone, uint16 *zones) { 
-        ZoneCache::Item *item = zoneCache->getBoxes(zone, zones);
+        ZoneCache::Item *item = zoneCache ? zoneCache->getBoxes(zone, zones) : NULL;
+        if (!item || item->count == 0) return TR::NO_BOX; // evita division por cero / zona sin cajas
         return item->boxes[rand() % item->count];
     }
     
     virtual uint16 findPath(int ascend, int descend, bool big, int boxStart, int boxEnd, uint16 *zones, uint16 **boxes) {
+        if (!zoneCache) return 0;
         return zoneCache->findPath(ascend, descend, big, boxStart, boxEnd, zones, boxes);
     }
 

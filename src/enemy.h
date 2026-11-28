@@ -444,6 +444,8 @@ struct Enemy : Character {
     }
 
     bool checkBox(int box) {
+        if (box == TR::NO_BOX || box < 0 || box >= level->boxesCount)
+            return false;
         if (zone != getZones()[box])
             return false;
 
@@ -464,6 +466,7 @@ struct Enemy : Character {
     }
 
     bool isStalkBox(int box) {
+        if (box == TR::NO_BOX || box < 0 || box >= level->boxesCount) return false;
         TR::Box    &b = game->getLevel()->boxes[box];
 
         int x = (b.minX + b.maxX) / 2 - int(target->pos.x);
@@ -485,6 +488,7 @@ struct Enemy : Character {
     }
 
     bool isEscapeBox(int box) {
+        if (box == TR::NO_BOX || box < 0 || box >= level->boxesCount) return false;
         TR::Box    &b = game->getLevel()->boxes[box];
 
         int x = (b.minX + b.maxX) / 2 - int(target->pos.x);
