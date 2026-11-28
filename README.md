@@ -2,14 +2,14 @@
 
 Port no oficial de [OpenLara](https://github.com/XProger/OpenLara) (motor de Tomb Raider I) a **PlayStation 3** con **PSL1GHT**, SDL2 y renderizador por software (`_GAPI_SW`). Probado en **PS3 Super Slim con HEN**.
 
-> **Estado: v0.1 en desarrollo.** El juego arranca, se mueve y es jugable en `LEVEL1`. Quedan por validar en hardware el acceso a la casa de Lara (`GYM`), el inicio de `LEVEL2` y la natación en la piscina. **No dar por terminado el juego completo todavía.**
+> **Estado: v0.1 en desarrollo.** El juego arranca, se mueve y es jugable en `LEVEL1`; la casa de Lara (`GYM`) ya carga correctamente. Quedan por validar en hardware el inicio de `LEVEL2` y la natación en la piscina. **No dar por terminado el juego completo todavía.**
 
 ---
 
 ## Lo que ya funciona
 
 - Arranque a 1280x720, audio SDL2 a 44,1 kHz y mando DualShock 3.
-- Carga de `.PHD` desde `/dev_hdd0/game/OPENLARA0/USRDIR/data/level/`.
+- Carga de `.PHD` desde `/dev_hdd0/game/OPENLARA0/USRDIR/data/level/`, incluido `GYM.PHD` (casa de Lara).
 - Lectura **Big-Endian** correcta de niveles TR1 (`fixEndianPC()`, bitfields de `Room::Flags`, sprites y texturas).
 - Fondos RGBA del menú/título y pantalla de carga del GYM (`GYMLOAD.PCX`, 640x480).
 - Menú de trucos: `LEVEL SELECT`, `TELEPORT`, `FPS` (20/30/60), `INF HP` y `CLOSE`.
@@ -20,7 +20,7 @@ Port no oficial de [OpenLara](https://github.com/XProger/OpenLara) (motor de Tom
 
 ## Pendiente de validación
 
-- Congelación al entrar en `GYM` (casa de Lara) y al iniciar `LEVEL2`; el log marca la última etapa con `stage=INIT_ENT_*` / `stage=UPDATE_*`.
+- Confirmar el inicio de `LEVEL2` (el log marca la última etapa con `stage=INIT_ENT_*` / `stage=UPDATE_*` si se cuelga).
 - Natación en la piscina y fondos negros en algunas habitaciones.
 - Salto y botones de acción, guardado de partida, videos `.RPL` y modo Demo.
 

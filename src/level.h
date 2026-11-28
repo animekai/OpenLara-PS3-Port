@@ -968,8 +968,17 @@ struct Level : IGame {
             saveStats.level = level.id;
         }
 
+        #if defined(_OS_PS3) && defined(PS3_RENDER_TRACE)
+            ps3RenderStage("LEVEL_INIT_TEXTURES");
+        #endif
         initTextures();
+        #if defined(_OS_PS3) && defined(PS3_RENDER_TRACE)
+            ps3RenderStage("LEVEL_INIT_MESH");
+        #endif
         mesh = new MeshBuilder(&level, atlasRooms);
+        #if defined(_OS_PS3) && defined(PS3_RENDER_TRACE)
+            ps3RenderStage("LEVEL_INIT_ENTITIES");
+        #endif
         initEntities();
 
         shadow[0] = shadow[1] = NULL;
@@ -982,6 +991,9 @@ struct Level : IGame {
         needRedrawTitleBG = false;
         needRedrawReflections = true;
 
+        #if defined(_OS_PS3) && defined(PS3_RENDER_TRACE)
+            ps3RenderStage("LEVEL_INIT_SHADOW");
+        #endif
         initShadow();
 
         if (!(lastTitle = level.isTitle())) {
@@ -989,21 +1001,39 @@ struct Level : IGame {
             player = players[0];
             camera = player->camera;
 
+            #if defined(_OS_PS3) && defined(PS3_RENDER_TRACE)
+                ps3RenderStage("LEVEL_INIT_ZONE_CACHE");
+            #endif
             zoneCache    = new ZoneCache(this);
+            #if defined(_OS_PS3) && defined(PS3_RENDER_TRACE)
+                ps3RenderStage("LEVEL_INIT_AMBIENT_CACHE");
+            #endif
             ambientCache = Core::settings.detail.lighting > Core::Settings::MEDIUM ? new AmbientCache(this) : NULL;
+            #if defined(_OS_PS3) && defined(PS3_RENDER_TRACE)
+                ps3RenderStage("LEVEL_INIT_WATER_CACHE");
+            #endif
             waterCache   = Core::settings.detail.water    > Core::Settings::LOW    ? new WaterCache(this)   : NULL;
 
             if (ambientCache) { // at first calculate ambient cube for Lara
                 AmbientCache::Cube cube;
+                #if defined(_OS_PS3) && defined(PS3_RENDER_TRACE)
+                    ps3RenderStage("LEVEL_INIT_AMBIENT_CUBE");
+                #endif
                 ambientCache->getAmbient(players[0]->getRoomIndex(), players[0]->pos, cube); // add to queue
             }
 
+            #if defined(_OS_PS3) && defined(PS3_RENDER_TRACE)
+                ps3RenderStage("LEVEL_INIT_SOUND_SOURCES");
+            #endif
             for (int i = 0; i < level.soundSourcesCount; i++) {
                 TR::SoundSource &src = level.soundSources[i];
                 int flags = Sound::PAN;
                 if (src.flags & 64)  flags |= Sound::FLIPPED;
                 if (src.flags & 128) flags |= Sound::UNFLIPPED;
                 playSound(src.id, vec3(float(src.x), float(src.y), float(src.z)), flags);
+                #if defined(_OS_PS3) && defined(PS3_RENDER_TRACE)
+                    { static char stage[64]; sprintf(stage, "LEVEL_INIT_SOUND_%d", i); ps3RenderStage(stage); }
+                #endif
             }
 
         }
@@ -1011,6 +1041,9 @@ struct Level : IGame {
         effect  = TR::Effect::NONE;
 
         sndWater = sndTrack = NULL;
+        #if defined(_OS_PS3) && defined(PS3_RENDER_TRACE)
+            ps3RenderStage("LEVEL_INIT_UI");
+        #endif
         UI::init(this);
 
         /*
@@ -1047,9 +1080,18 @@ struct Level : IGame {
             loadSlot = -1;
         }
 
+        #if defined(_OS_PS3) && defined(PS3_RENDER_TRACE)
+            ps3RenderStage("LEVEL_INIT_NETWORK");
+        #endif
         Network::start(this);
 
+        #if defined(_OS_PS3) && defined(PS3_RENDER_TRACE)
+            ps3RenderStage("LEVEL_INIT_RESET_TIME");
+        #endif
         Core::resetTime();
+        #if defined(_OS_PS3) && defined(PS3_RENDER_TRACE)
+            ps3RenderStage("LEVEL_INIT_DONE");
+        #endif
     }
 
     virtual ~Level() {
@@ -1089,6 +1131,9 @@ struct Level : IGame {
                 { static char stage[64]; sprintf(stage, "INIT_ENT_%d_type%d", i, int(e.type)); ps3RenderStage(stage); }
             #endif
             e.controller = initController(i);
+            #if defined(_OS_PS3) && defined(PS3_RENDER_TRACE)
+                { static char stage[64]; sprintf(stage, "INIT_ENT_%d_type%d_DONE", i, int(e.type)); ps3RenderStage(stage); }
+            #endif
             if (e.type == TR::Entity::LARA || ((level.version & TR::VER_TR1) && e.type == TR::Entity::CUT_1))
                 players[0] = (Lara*)e.controller;
         }
