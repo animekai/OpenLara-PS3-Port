@@ -2162,13 +2162,11 @@ struct Lara : Character {
                         break;
 
                     flags.once |= info.trigInfo.once;
-                    
+
                     controller->activate();
-                    ps3Log("[TRIG] ACTIVATE OK entity=%d", cmd.args);
                     break;
                 }
                 case TR::Action::CAMERA_SWITCH : {
-                    ps3Log("[TRIG] CAM_SWITCH cam=%d", cmd.args); ps3Log("[TRIG] CAM_SWITCH cam=%d", cmd.args);
                     TR::FloorData::TriggerCommand &cam = info.trigCmd[cmdIndex++];
 
                     if (!level->cameras[cmd.args].flags.once) {

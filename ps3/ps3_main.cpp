@@ -34,11 +34,26 @@ void gcmInitVideo() {
 }
 void gcmPresent(const uint32 *pix) {
     memcpy(gcmBuf[gcmCur], pix, WIN_W * WIN_H * 4);
+    ps3RenderStage("PRESENT_FLIP_SUBMIT");
+    gcmSetFlip(gcmCtx, gcmCur);
+    rsxFlushBuffer(gcmCtx);
+
+    // gcmGetFlipStatus(): 0 = todavia no hubo flip, !=0 = flip completado.
+    // Esperar a que el flip OCURRA; el timeout acota el peor caso a ~24ms.
+    ps3RenderStage("PRESENT_FLIP_WAIT");
+    int startMs = osGetTimeMS();
+    for (;;) {
+        if (gcmGetFlipStatus() != 0) break;
+        sysUtilCheckCallback();
+        usleep(100);
+        if (osGetTimeMS() - startMs > 24) break;
+    }
     gcmResetFlipStatus();
-    gcmSetFlip(gcmCtx, gcmCur); rsxFlushBuffer(gcmCtx);
-    int wait = 0;
-    while (gcmGetFlipStatus() != 0) { sysUtilCheckCallback(); usleep(200); if (++wait > 5000) break; }
     gcmCur ^= 1;
+
+    static int presentCount = 0;
+    if (++presentCount % 30 == 0)
+        ps3Log("[PRESENT] wait=%dms buf=%d", osGetTimeMS() - startMs, gcmCur);
 }
 #define SND_FRAME_SIZE 4
 #define SND_FRAMES 1024
