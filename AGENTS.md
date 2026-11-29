@@ -22,6 +22,7 @@
   - Timestamps exactos en cada línea.
   - Nombre exacto del PKG ejecutándose al inicio del log (para verificar que no sea un log viejo).
   - Un pulso **heartbeat cada 500ms** para detectar en qué función exacta se congela la PS3.
+- **Log exclusivo:** `/dev_hdd0/openlara_ps3.log` es solo de OpenLara; ningún otro proyecto debe escribir aquí ni usar esa ruta como espejo de sus logs.
 - **Arquitectura PS3:** Recordar que Cell PPU es **Big-Endian**; cuidar byte-swapping al leer archivos `.PHD` / `.TR1` y respetar los límites de RAM de la consola.
 
 ## 4. Despliegue a PS3 (FTP + webMAN MOD)

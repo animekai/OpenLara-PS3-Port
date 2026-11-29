@@ -40,11 +40,13 @@ void gcmPresent(const uint32 *pix) {
     ps3RenderStage("PRESENT_COPY");
     memcpy(gcmBuf[gcmCur], pix, WIN_W * WIN_H * 4);
 
-    // El handler de flip es la señal fiable de que el RSX ya consumio el buffer.
+    // Patrón documentado por PSL1GHT: flip -> flush -> waitFlip -> reset status.
+    // Sin gcmSetWaitFlip el RSX puede acumular flips y bloquearse al flush.
     uint32_t before = g_flipCount;
     ps3RenderStage("PRESENT_FLIP_SUBMIT");
     gcmSetFlip(gcmCtx, gcmCur);
     rsxFlushBuffer(gcmCtx);
+    gcmSetWaitFlip(gcmCtx);
     gcmCur ^= 1;
 
     ps3RenderStage("PRESENT_FLIP_WAIT");
@@ -53,6 +55,7 @@ void gcmPresent(const uint32 *pix) {
         sysUtilCheckCallback();
         usleep(100);
     }
+    gcmResetFlipStatus();
     static int presentCount = 0;
     if (++presentCount % 30 == 0)
         ps3Log("[PRESENT] wait=%dms flips=%u buf=%d", osGetTimeMS() - startMs, g_flipCount, gcmCur);
@@ -272,8 +275,11 @@ void inputUpdate() {
         ps3Log("[PAD-BTN] 0x%04X -> 0x%04X (X=%d O=%d []=%d /\=%d U=%d D=%d L=%d R=%d L1=%d R1=%d)", prevBtns, joyBtns, pd.BTN_CROSS, pd.BTN_CIRCLE, pd.BTN_SQUARE, pd.BTN_TRIANGLE, pd.BTN_UP, pd.BTN_DOWN, pd.BTN_LEFT, pd.BTN_RIGHT, pd.BTN_L1, pd.BTN_R1);
         prevBtns = joyBtns;
     }
-    if (abs(int(rawL.x * 100) - prevLX) >= 5 || abs(int(rawL.y * 100) - prevLY) >= 5 ||
-        abs(int(rawR.x * 100) - prevRX) >= 5 || abs(int(rawR.y * 100) - prevRY) >= 5) {
+    static int lastJoyLogMs = 0;
+    if (osGetTimeMS() - lastJoyLogMs >= 500 &&
+        (abs(int(rawL.x * 100) - prevLX) >= 5 || abs(int(rawL.y * 100) - prevLY) >= 5 ||
+         abs(int(rawR.x * 100) - prevRX) >= 5 || abs(int(rawR.y * 100) - prevRY) >= 5)) {
+        lastJoyLogMs = osGetTimeMS();
         ps3Log("[PAD-JOY] L=(%.2f,%.2f) R=(%.2f,%.2f) raw=(%d,%d,%d,%d)", rawL.x, rawL.y, rawR.x, rawR.y, pd.ANA_L_H, pd.ANA_L_V, pd.ANA_R_H, pd.ANA_R_V);
         prevLX = int(rawL.x * 100); prevLY = int(rawL.y * 100);
         prevRX = int(rawR.x * 100); prevRY = int(rawR.y * 100);
