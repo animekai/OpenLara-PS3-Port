@@ -2,7 +2,7 @@
 
 Port no oficial de [OpenLara](https://github.com/XProger/OpenLara) (motor de Tomb Raider I) a **PlayStation 3** con **PSL1GHT**, SDL2 y renderizador por software (`_GAPI_SW`). Probado en **PS3 Super Slim con HEN**.
 
-> **Estado: v0.1 en desarrollo.** `LEVEL1` se ha **completado de principio a fin** en hardware (incluida la palanca, la puerta, las escaleras y el punto de guardado, que carga correctamente). `LEVEL2` ya inicia: se ha llegado a la sala inundada y a su palanca. La casa de Lara (`GYM`) carga correctamente. **Quedan pendientes por validar en hardware: el daño de armas/enemigos, las barras del HUD y el fondo del título.** No dar por terminado el juego completo todavía.
+> **Estado: v0.1 en desarrollo.** `LEVEL1` se ha **completado de principio a fin** en hardware (incluida la palanca, la puerta, las escaleras y el punto de guardado, que carga correctamente). `LEVEL2` ya inicia: se ha llegado a la sala inundada y a su palanca. La casa de Lara (`GYM`) carga correctamente. **Validado en hardware: dardos, caídas, lobos, murciélagos y oso infligen/reciben daño; oxígeno baja bajo el agua; barras del HUD visibles.** Pendiente: fondo del título, sangre, sombra de Lara y límite de fps.
 
 ---
 
@@ -15,7 +15,7 @@ Port no oficial de [OpenLara](https://github.com/XProger/OpenLara) (motor de Tom
 - **Lista de entidades protegida**: `Controller::inList` evita ciclos al reactivar una entidad en la cola, con guard en `clearInactive()` y en la carga de checkpoint.
 - **Puertas y trampillas de palanca se quedan abiertas** (`leverOpen`), con animación y sin cierre por temporizador.
 - Guardado y carga de partida en el cristal de `LEVEL1` (checkpoint) comprobados en hardware.
-- Menú de trucos: `LEVEL SELECT`, `TELEPORT`, `FPS` (20/30/60), `INF HP` y `CLOSE`.
+- Menú de trucos: `LEVEL SELECT`, `TELEPORT`, `FPS` (20/30/60), `INF HP`, `ALL WEAPONS` (+ medikits) y `CLOSE`.
 - Teleports a palancas: buscan la entidad `SWITCH` real en el `.PHD`, colocan a Lara delante y mirando hacia ella. Por ahora solo `LEVEL1` tiene 2 teleports asignados.
 - Salida de emergencia a XMB con **SELECT + START** (tiene prioridad incluso con el menú abierto).
 - Logs con `PKG_FILE_NAME=`, timestamps, etapa actual y **heartbeat cada 500 ms**, más `/dev_hdd0/openlara_diag.log` con heartbeatraw y captura de señales (`SIGSEGV`/`SIGILL`/`SIGFPE`/`SIGABRT`).
@@ -24,10 +24,11 @@ Port no oficial de [OpenLara](https://github.com/XProger/OpenLara) (motor de Tom
 
 ## Pendiente de validación / corrección
 
-- **Daño de armas y enemigos**: corregido el byte-swapping de `Mesh::center` (`short3` se leía raw y las esferas de colisión quedaban desplazadas, por lo que nunca había impactos). Pendiente de validar en hardware. `△` saca el arma y `X` dispara; `□` es saltar; `INF HP` debe estar en OFF.
-- **HUD**: en SW el atlas de `CommonTex` no se genera (`SPLIT_BY_TILE`), así que se creó una textura RGBA propia para las barras y se separa el batch del HUD del de los glyphs. Pendiente de validar en hardware.
-- **Diagnóstico de combate**: nuevos logs `[SHOT]`, `[ENEMY-HIT]`, `[BITE]`, `[LARA-HIT]` y `[CHEAT] INF_HP refill` para distinguir un fallo real de un botón/cheat mal interpretado.
-- **Fondo del título**: el archivo `textures/TITLEH.PCX` sí está en la consola y se carga (`[TITLE] BG loaded 1024x512`). Añadidos logs `[TITLE-BG]`/`[TITLE-DRAW]` para identificar por qué el quad no se ve. Pendiente de validar en hardware.
+- **Daño de armas y enemigos**: corregido el byte-swapping de `Mesh::center` (`short3` se leía raw y las esferas de colisión quedaban desplazadas). **Validado en hardware** (`[SHOT] hits=1`, `[ENEMY-HIT]`, `[BITE]`, `[LARA-HIT]`). `△` saca el arma y `X` dispara; `□` es saltar.
+- **HUD**: en SW el atlas de `CommonTex` no se genera (`SPLIT_BY_TILE`); se creó una textura RGBA propia y se separó su batch del de los glyphs. **Validado en hardware** (barras visibles). Corregido el orden de canales: la vida es marrón/naranja y el oxígeno azul celeste, como en TR1.
+- **FPS**: el menú sólo limitaba 20/30 con un busy-spin y `FPS 60` era un no-op. Ahora el present sigue el VSync y la lógica corre cada 3/2/1 frames según 20/30/60, leyendo el mando en todos los frames. Pendiente de validar en hardware.
+- **Fondo del título**: el asset carga correctamente (`[TITLE] BG loaded`, `orig=640x480`). Causa encontrada: doble escalado (`mModel` 1/32767 + `mProj`) reducía el quad a un subpíxel. Corregido junto con el vuelco V del rasterizador SW. Pendiente de validar en hardware.
+- **Sangre y sombra de Lara**: no se ven al impactar/morder ni bajo Lara. Investigación en curso.
 - **Trampilla del nivel 2**: corregida para quedarse abierta (`1129-0057`), pendiente de probar en la sala inundada.
 - Recorrido completo de `LEVEL2` y natación; videos `.RPL` y modo Demo.
 

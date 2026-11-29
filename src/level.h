@@ -1816,8 +1816,11 @@ struct Level : IGame {
                 const int HUD_W = 128, HUD_H = 32, CELL = 32;
                 uint8 *hudData = new uint8[HUD_W * HUD_H * 4];
                 memset(hudData, 0, HUD_W * HUD_H * 4);
-                static const uint8 healthRows[5][3] = { {0x2C,0x5D,0x71}, {0x5E,0x81,0xAE}, {0x2C,0x5D,0x71}, {0x1B,0x45,0x57}, {0x16,0x30,0x4F} };
-                static const uint8 oxygenRows[5][3] = { {0x64,0x74,0x64}, {0xA4,0x78,0x48}, {0x64,0x74,0x64}, {0x4C,0x50,0x4C}, {0x30,0x30,0x30} };
+                // CommonTexData se lee como Color32 (little-endian): el literal
+                // 0xFFAABBCC significa R=CC, G=BB, B=AA. Copiar los bytes del
+                // literal directamente daba la vida azul y el oxigeno gris.
+                static const uint8 healthRows[5][3] = { {0x71,0x5D,0x2C}, {0xAE,0x81,0x5E}, {0x71,0x5D,0x2C}, {0x57,0x45,0x1B}, {0x4F,0x30,0x16} };
+                static const uint8 oxygenRows[5][3] = { {0x64,0x74,0x64}, {0x48,0x78,0xA4}, {0x64,0x74,0x64}, {0x4C,0x50,0x4C}, {0x30,0x30,0x30} };
                 for (int cell = 0; cell < 3; cell++) {
                     for (int y = 0; y < HUD_H; y++) {
                         int row = (y * 5) / HUD_H;

@@ -199,7 +199,7 @@ static void menuText(uint32_t *pix, int x, int y, const char *text, uint32_t col
 enum MenuState { MENU_MAIN = 0, MENU_LEVEL, MENU_TELEPORT_LEVEL, MENU_TELEPORT_PALANCA };
 
 static bool  cheatsOpen = false;
-static int   cheatsSel  = 0;   // main: 0=LEVEL SELECT, 1=TELEPORT, 2=FPS, 3=INF HP, 4=CLOSE
+static int   cheatsSel  = 0;   // main: 0=LEVEL SELECT, 1=TELEPORT, 2=FPS, 3=INF HP, 4=ALL WEAPONS, 5=CLOSE
 static int   levelSel   = 0;
 static int   teleLevelSel = 0;
 static int   palancaSel = 0;   // 0=PALANCA 1, 1=PALANCA 2
@@ -263,8 +263,8 @@ static void menuDraw(uint32_t *pix) {
         char fpsItem[24], hpItem[24];
         sprintf(fpsItem, "%s", fps[fpsIndex]);
         sprintf(hpItem, "%s", hp[infHP ? 1 : 0]);
-        const char *items[] = { "LEVEL SELECT", "TELEPORT", fpsItem, hpItem, "CLOSE" };
-        for (int i = 0; i < 5; i++) {
+        const char *items[] = { "LEVEL SELECT", "TELEPORT", fpsItem, hpItem, "ALL WEAPONS", "CLOSE" };
+        for (int i = 0; i < 6; i++) {
             uint32_t c = (i == cheatsSel) ? COL_SEL : COL_TEXT;
             menuText(pix, 340, 200 + i * 60, items[i], c, 2);
         }

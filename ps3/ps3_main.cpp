@@ -23,6 +23,8 @@
 #define WIN_H 720
 unsigned int startTime;
 int osGetTimeMS() { static uint64 base = 0; uint64 tb = __builtin_ppc_get_timebase(); if (!base) base = tb; return int((tb - base) / 79800ULL) + 1; }
+static int ps3FpsTarget() { return fpsIndex == 0 ? 20 : (fpsIndex == 1 ? 30 : 60); }
+static int ps3FpsDiv()    { int f = ps3FpsTarget(); return f == 60 ? 1 : 60 / f; }
 bool osJoyReady(int index) { return index == 0; }
 void osJoyVibrate(int index, float L, float R) { (void)index; (void)L; (void)R; }
 gcmContextData *gcmCtx = NULL; uint32_t *gcmBuf[2]; uint32_t gcmOff[2]; int gcmCur = 0;
@@ -257,8 +259,8 @@ static void menuHandleInput(padData &pd) {
     }
 
     // MENU_MAIN
-    if (pressed & 0x0002) cheatsSel = (cheatsSel - 1 + 5) % 5;
-    if (pressed & 0x0004) cheatsSel = (cheatsSel + 1) % 5;
+    if (pressed & 0x0002) cheatsSel = (cheatsSel - 1 + 6) % 6;
+    if (pressed & 0x0004) cheatsSel = (cheatsSel + 1) % 6;
     if (pressed & 0x0008) {
         switch (cheatsSel) {
             case 0:
@@ -280,6 +282,16 @@ static void menuHandleInput(padData &pd) {
                 ps3Log("[MENU] INF HP %s", infHP ? "ON" : "OFF");
                 break;
             case 4:
+                if (inventory && Game::level) {
+                    inventory->addWeapons();
+                    inventory->add(TR::Entity::MEDIKIT_BIG);
+                    inventory->add(TR::Entity::MEDIKIT_SMALL, 2);
+                    ps3Log("[CHEAT] ALL WEAPONS + MEDIKITS level=%d", int(Game::level->level.id));
+                } else {
+                    ps3Log("[CHEAT] ALL WEAPONS: sin nivel cargado");
+                }
+                break;
+            case 5:
                 cheatsOpen = false;
                 ps3Log("[MENU] CLOSE");
                 break;
@@ -373,44 +385,50 @@ int main(int argc, char **argv) {
     timeval t; gettimeofday(&t, NULL); startTime = t.tv_sec; sndInit(); inputInit();
     ps3SetStage("GAME_INIT"); Core::settings.audio.music = 20; Game::init((char*)"level/TITLE.PHD");
     ps3SetStage("MAIN_LOOP"); int fc = 0; Game::render(); gcmPresent(pix);
-    static int lastFrameMs = 0;
+    int frameTick = 0;
+    ps3Log("[CAP] target=%d div=%d (vsync-locked, pad leido cada frame)", ps3FpsTarget(), ps3FpsDiv());
     while (!Core::isQuit) {
-        int fpsLimit = (fpsIndex == 0) ? 20 : (fpsIndex == 1 ? 30 : 60);
-        if (fpsLimit < 60) {
-            int now = osGetTimeMS();
-            if (now - lastFrameMs < (1000 / fpsLimit)) { sysUtilCheckCallback(); continue; }
-            lastFrameMs = now;
-        }
-        inputUpdate();
-        ps3SetStage("UPDATE_ENTER");
-        if (Game::update()) {
-            ps3SetStage("GAME_RENDER");
-            if (g_pendingPalanca >= 0 && Game::level && Game::level->level.id == g_pendingTeleportLevel) {
-                int p = g_pendingPalanca;
-                g_pendingPalanca = -1;
-                g_pendingTeleportLevel = TR::LVL_MAX;
-                teleportToPalanca(int(Game::level->level.id) - int(TR::LVL_TR1_TITLE), p);
-            }
-            if (infHP && Game::level && Game::level->players && Game::level->players[0]) {
-                Lara *l = *Game::level->players;
-                if (l->health < LARA_MAX_HEALTH) {
-                    ps3Log("[CHEAT] INF_HP refill hp=%.0f -> %.0f", l->health, LARA_MAX_HEALTH);
-                    l->health = LARA_MAX_HEALTH;
+        inputUpdate(); // pad/menu siempre, incluso en los frames omitidos
+
+        int div = ps3FpsDiv();
+        bool doFrame = ((frameTick++ % div) == 0);
+
+        if (doFrame) {
+            ps3SetStage("UPDATE_ENTER");
+            if (Game::update()) {
+                ps3SetStage("GAME_RENDER");
+                if (g_pendingPalanca >= 0 && Game::level && Game::level->level.id == g_pendingTeleportLevel) {
+                    int p = g_pendingPalanca;
+                    g_pendingPalanca = -1;
+                    g_pendingTeleportLevel = TR::LVL_MAX;
+                    teleportToPalanca(int(Game::level->level.id) - int(TR::LVL_TR1_TITLE), p);
                 }
+                if (infHP && Game::level && Game::level->players && Game::level->players[0]) {
+                    Lara *l = *Game::level->players;
+                    if (l->health < LARA_MAX_HEALTH) {
+                        ps3Log("[CHEAT] INF_HP refill hp=%.0f -> %.0f", l->health, LARA_MAX_HEALTH);
+                        l->health = LARA_MAX_HEALTH;
+                    }
+                }
+                Game::render();
+                if (cheatsOpen) menuDraw(pix);
             }
-            Game::render();
-            if (cheatsOpen) menuDraw(pix);
-            gcmPresent(pix);
-            if (++fc == 1 || fc % 30 == 0) {
-                Lara *lara = Game::level ? Game::level->players[0] : NULL;
-                ps3Log("[GAME] F#%d | hp=%.0f oxy=%.1f dozy=%d stand=%d state=%d | pos=(%.0f,%.0f,%.0f) vel=(%.1f,%.1f,%.1f) | water=(%.0f,%.0f) dt=%.4f | btns=0x%X joyL=(%.2f,%.2f)",
-                    fc, lara ? lara->health : -1.0f, lara ? lara->oxygen : -1.0f, lara ? (int)lara->dozy : -1,
-                    lara ? (int)lara->stand : -1, lara ? lara->state : -1,
-                    lara ? lara->pos.x : 0.0f, lara ? lara->pos.y : 0.0f, lara ? lara->pos.z : 0.0f,
-                    lara ? lara->velocity.x : 0.0f, lara ? lara->velocity.y : 0.0f, lara ? lara->velocity.z : 0.0f,
-                    lara ? lara->waterLevel : 0.0f, lara ? lara->waterDepth : 0.0f, Core::deltaTime,
-                    joyBtns, joyL.x, joyL.y);
-            }
+        }
+
+        // Present siempre: el flip va a 60Hz por VSync. En 20/30 se repite
+        // el ultimo frame, pero la logica del juego corre a la tasa elegida.
+        gcmPresent(pix);
+
+        if (doFrame && (fc == 0 || ++fc % 30 == 0)) {
+            Lara *lara = Game::level ? Game::level->players[0] : NULL;
+            ps3Log("[GAME] F#%d cap=%d div=%d | hp=%.0f oxy=%.1f dozy=%d stand=%d state=%d | pos=(%.0f,%.0f,%.0f) vel=(%.1f,%.1f,%.1f) | water=(%.0f,%.0f) dt=%.4f | btns=0x%X joyL=(%.2f,%.2f)",
+                fc, ps3FpsTarget(), div,
+                lara ? lara->health : -1.0f, lara ? lara->oxygen : -1.0f, lara ? (int)lara->dozy : -1,
+                lara ? (int)lara->stand : -1, lara ? lara->state : -1,
+                lara ? lara->pos.x : 0.0f, lara ? lara->pos.y : 0.0f, lara ? lara->pos.z : 0.0f,
+                lara ? lara->velocity.x : 0.0f, lara ? lara->velocity.y : 0.0f, lara ? lara->velocity.z : 0.0f,
+                lara ? lara->waterLevel : 0.0f, lara ? lara->waterDepth : 0.0f, Core::deltaTime,
+                joyBtns, joyL.x, joyL.y);
         }
     }
     ioPadEnd(); sndFree(); Game::deinit(); delete[] pix; SDL_Quit(); ps3LogFree(); return 0;

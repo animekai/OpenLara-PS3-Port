@@ -1740,6 +1740,13 @@ struct Inventory {
             aspectSrc = ax = ay = 1.0f;
         }
 
+        #ifdef _GAPI_SW
+            // SW muestreo: V=32767 -> fila 0 de la textura. Invertir el rango
+            // original (V=0 arriba) para que el titulo no salga boca abajo.
+            ty = 1.0f - ty;
+            ay = -ay;
+        #endif
+
         float aspectDst = float(Core::width) / float(Core::height) * Core::aspectFix;
 
         #ifdef _OS_WP8
@@ -1852,6 +1859,11 @@ struct Inventory {
         mProj.scale(vec3(1.0f / max(size.x, size.y)));
         mProj.translate(vec3(eye, 0.0f, 0.0f));
         Core::setViewProj(mView, mProj);
+        #ifdef _GAPI_SW
+            // FFP ya habia escalado mModel por 1/32767; con mProj escalado
+            // otra vez el quad se contraia a un subpixel en el centro.
+            Core::mModel.identity();
+        #endif
 
         game->setShader(Core::passFilter, Shader::FILTER_UPSCALE, false, false);
         Core::active.shader->setParam(uParam, vec4(float(Core::active.textures[sDiffuse]->width), float(Core::active.textures[sDiffuse]->height), 0.0f, 0.0f));
