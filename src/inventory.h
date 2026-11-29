@@ -1791,6 +1791,14 @@ struct Inventory {
         vertices[10].coord = short4( o_frame, -o_frame, 0, 1);
         vertices[11].coord = short4(-o_frame, -o_frame, 0, 1);
 
+        // El renderer SW decide "coloreado" con color.w == 142 y "triangulo"
+        // con normal.w == 1; estos vertices vienen de la pila y sin
+        // inicializar pueden hacer que el fondo del titulo se pinte negro.
+        for (int i = 0; i < 12; i++) {
+            vertices[i].normal = short4( 0, 0, 0, 0 );
+            vertices[i].color  = ubyte4( 255, 255, 255, 255 );
+        }
+
         vertices[ 0].light =
         vertices[ 1].light =
         vertices[ 2].light =
@@ -1860,6 +1868,11 @@ struct Inventory {
         vertices[1].texCoord = short4(32767, 32767, 0, 0);
         vertices[2].texCoord = short4(32767,     0, 0, 0);
         vertices[3].texCoord = short4(    0,     0, 0, 0);
+
+        for (int i = 0; i < 4; i++) {
+            vertices[i].normal = short4( 0, 0, 0, 0 );
+            vertices[i].color  = ubyte4( 255, 255, 255, 255 );
+        }
 
         Texture *backTex = NULL;
     #ifdef FFP

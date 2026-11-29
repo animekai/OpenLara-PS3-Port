@@ -998,6 +998,10 @@ struct WaterCache {
         vertices[1].coord = short4(w, h, 0, 0);
         vertices[2].coord = short4(w, 0, 0, 0);
         vertices[3].coord = short4(0, 0, 0, 0);
+        for (int i = 0; i < 4; i++) {
+            vertices[i].normal = short4( 0, 0, 0, 0 );
+            vertices[i].color  = ubyte4( 255, 255, 255, 255 );
+        }
         vertices[0].light =
         vertices[1].light =
         vertices[2].light =
