@@ -3599,6 +3599,14 @@ struct Level : IGame {
             else
                 pos = vec2(UI::width - 32 - size.x, 32);
 
+            static float lastHudLog = -1.0f;
+            if (params->time - lastHudLog > 2.0f) {
+                lastHudLog = params->time;
+                ps3Log("[HUD] tt=%.1f inv=%d spec=%d aspect=%.3f W=%.0f pos=(%.0f,%.0f) hp=%.2f o2=%.2f",
+                    inventory->titleTimer, inventory->active ? 1 : 0, camera->spectator ? 1 : 0,
+                    camera->aspect, UI::width, pos.x, pos.y, player->health, player->oxygen);
+            }
+
             if (!player->dozy && (player->stand == Lara::STAND_ONWATER || player->stand == Character::STAND_UNDERWATER)) {
                 UI::renderBar(CTEX_OXYGEN, pos, size, oxygen);
                 pos.y += 16.0f;

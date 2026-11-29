@@ -330,10 +330,12 @@ int main(int argc, char **argv) {
             gcmPresent(pix);
             if (++fc == 1 || fc % 30 == 0) {
                 Lara *lara = Game::level ? Game::level->players[0] : NULL;
-                ps3Log("[GAME] F#%d | hp=%.0f stand=%d state=%d | pos=(%.0f,%.0f,%.0f) vel=(%.1f,%.1f,%.1f) | btns=0x%X joyL=(%.2f,%.2f)",
-                    fc, lara ? lara->health : -1.0f, lara ? (int)lara->stand : -1, lara ? lara->state : -1,
+                ps3Log("[GAME] F#%d | hp=%.0f oxy=%.1f dozy=%d stand=%d state=%d | pos=(%.0f,%.0f,%.0f) vel=(%.1f,%.1f,%.1f) | water=(%.0f,%.0f) dt=%.4f | btns=0x%X joyL=(%.2f,%.2f)",
+                    fc, lara ? lara->health : -1.0f, lara ? lara->oxygen : -1.0f, lara ? (int)lara->dozy : -1,
+                    lara ? (int)lara->stand : -1, lara ? lara->state : -1,
                     lara ? lara->pos.x : 0.0f, lara ? lara->pos.y : 0.0f, lara ? lara->pos.z : 0.0f,
                     lara ? lara->velocity.x : 0.0f, lara ? lara->velocity.y : 0.0f, lara ? lara->velocity.z : 0.0f,
+                    lara ? lara->waterLevel : 0.0f, lara ? lara->waterDepth : 0.0f, Core::deltaTime,
                     joyBtns, joyL.x, joyL.y);
             }
         }

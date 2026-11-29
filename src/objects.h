@@ -675,6 +675,8 @@ struct Door : Controller {
         STATE_OPEN,
     };
 
+    bool lastBlockOpen;
+
     struct BlockInfo {
         int              roomIndex[2];
         int              sectorIndex[2];
@@ -738,7 +740,7 @@ struct Door : Controller {
 
     } block[2];
 
-    Door(IGame *game, int entity) : Controller(game, entity) {
+    Door(IGame *game, int entity) : Controller(game, entity), lastBlockOpen(true) { // fuerza el primer updateBlock(false)
         vec3 p = pos - getDir() * 1024.0f;
         block[0] = BlockInfo(level, getRoomIndex(), int(pos.x), int(pos.z), int(p.x), int(p.z), false);
         block[1] = BlockInfo(level, getRoomIndex(), int(pos.x), int(pos.z), int(p.x), int(p.z), true);
@@ -746,7 +748,8 @@ struct Door : Controller {
     }
 
     void updateBlock(bool open) {
-        ps3Log("[DOOR] entity=%d updateBlock open=%d", entity, open ? 1 : 0);
+        if (lastBlockOpen == open) return; // evitar resetear sectores cada frame
+        lastBlockOpen = open;
         if (open) {
             block[0].reset(level);
             block[1].reset(level);
@@ -754,16 +757,17 @@ struct Door : Controller {
             block[0].set(level);
             block[1].set(level);
         }
+        ps3Log("[DOOR] entity=%d block=%d", entity, open ? 1 : 0);
     }
     
     virtual void update() {
         updateAnimation(true);
         int targetState = isActive() ? STATE_OPEN : STATE_CLOSE;
 
-        if (state == targetState)
-            updateBlock(targetState == STATE_OPEN);
-        else
+        if (state != targetState)
             animation.setState(targetState);
+        else
+            updateBlock(targetState == STATE_OPEN);
     }
 };
 

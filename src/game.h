@@ -52,6 +52,7 @@ namespace Game {
         {
             Lara *lara = (Lara*)level->getLara(playerIndex);
             if (lara) {
+                ps3Log("[CHEAT] DOZY ON");
                 lara->setDozy(true);
             }
         }

@@ -130,6 +130,17 @@ struct Texture : GAPI::Texture {
 
         init(data);
 
+        #ifdef _OS_PS3
+            if (data && format == FMT_RGBA && memory) {
+                // Color32 se guarda como bytes r,g,b,a; el rasterizador SW lee uint32 0xAARRGGBB.
+                uint8 *p = (uint8*)memory;
+                for (int i = 0; i < width * height * 4; i += 4) {
+                    uint8 r = p[i], g = p[i + 1], b = p[i + 2], a = p[i + 3];
+                    p[i] = a; p[i + 1] = r; p[i + 2] = g; p[i + 3] = b;
+                }
+            }
+        #endif
+
         if (mipmaps && width > Core::support.texMinSize && height > Core::support.texMinSize)
             generateMipMap();
     }

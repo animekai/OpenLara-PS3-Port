@@ -204,7 +204,7 @@ static int   levelSel   = 0;
 static int   teleLevelSel = 0;
 static int   palancaSel = 0;   // 0=PALANCA 1, 1=PALANCA 2
 static int   fpsIndex   = 2;   // 0=20, 1=30, 2=60
-static bool  infHP      = true;
+static bool  infHP      = false;   // HP normal: permite ahogarse y recibir daño
 static MenuState menuState = MENU_MAIN;
 
 static const char *LEVEL_NAMES[] = {

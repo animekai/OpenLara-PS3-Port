@@ -76,6 +76,16 @@ struct Animation {
 
     int setAnim(int animIndex, int animFrame = 0, bool lerpToNext = true) {
         ASSERT(model);
+        if (!model || !anims) return 0;
+
+        int maxIndex = level->animsCount - int(model->animation) - 1;
+        if (animIndex < 0 || animIndex > maxIndex) {
+            #if defined(_OS_PS3)
+                ps3Log("[ANIM] BAD index=%d base=%d max=%d state=%d", animIndex, model->animation, maxIndex, state);
+            #endif
+            animIndex = 0;
+        }
+
         TR::Animation *anim = anims + animIndex;
         isEnded     = isPrepareToNext = false;
         offset      = jump = vec3(0.0f);
@@ -186,10 +196,23 @@ struct Animation {
                 for (int j = 0; j < s.rangesCount; j++) {
                     TR::AnimRange &range = level->ranges[s.rangesOffset + j];
                     if (anim->frameStart + frameIndex >= range.low && anim->frameStart + frameIndex <= range.high) {
-                        if (animIndex != -1)
+                        if (animIndex != -1) {
                             setAnim(animIndex);
-                        else
-                            setAnim(range.nextAnimation - model->animation, range.nextFrame);
+                        } else {
+                            int nextIndex = range.nextAnimation - model->animation;
+                            int maxIndex  = level->animsCount - int(model->animation) - 1;
+                            if (nextIndex < 0 || nextIndex > maxIndex) {
+                                #if defined(_OS_PS3)
+                                    ps3Log("[ANIM] BAD next=%d base=%d max=%d", range.nextAnimation, model->animation, maxIndex);
+                                #endif
+                                return false;
+                            }
+                            TR::Animation *nextAnim = anims + nextIndex;
+                            int frame = range.nextFrame;
+                            if (frame < nextAnim->frameStart || frame > nextAnim->frameEnd)
+                                frame = nextAnim->frameStart;
+                            setAnim(nextIndex, frame);
+                        }
                         return true;
                     }
                 }

@@ -581,6 +581,9 @@ struct Inventory {
 
         inv->title = Texture::Load(*stream);
         inv->background[0] = inv->title;
+        #ifdef _OS_PS3
+            ps3Log("[TITLE] BG loaded %dx%d timer=%.1f", inv->title ? inv->title->width : -1, inv->title ? inv->title->height : -1, inv->titleTimer);
+        #endif
         delete stream;
     }
 
@@ -1841,10 +1844,15 @@ struct Inventory {
         vertices[1].coord = short4( 32767,  32767, 0, 1);
         vertices[2].coord = short4( 32767, -32767, 0, 1);
         vertices[3].coord = short4(-32767, -32767, 0, 1);
+        #ifdef _OS_PS3
+            uint8 bgAlpha = uint8(170.0f * phaseRing); // deja ver el frame de juego detrás del inventario
+        #else
+            uint8 bgAlpha = uint8(phaseRing * 255);
+        #endif
         vertices[0].light =
         vertices[1].light =
         vertices[2].light =
-        vertices[3].light = ubyte4(255, 255, 255, uint8(phaseRing * 255));
+        vertices[3].light = ubyte4(255, 255, 255, bgAlpha);
         vertices[0].texCoord = short4(    0, 32767, 0, 0);
         vertices[1].texCoord = short4(32767, 32767, 0, 0);
         vertices[2].texCoord = short4(32767,     0, 0, 0);
@@ -1882,7 +1890,11 @@ struct Inventory {
         game->setShader(Core::passFilter, Shader::FILTER_UPSCALE, false, false);
         Core::active.shader->setParam(uParam, vec4(float(Core::active.textures[sDiffuse]->width), float(Core::active.textures[sDiffuse]->height), 0.0f, 0.0f));
 
-        Core::setBlendMode(phaseRing < 1.0f ? bmAlpha : bmNone);
+        #ifdef _OS_PS3
+            Core::setBlendMode(bmAlpha);
+        #else
+            Core::setBlendMode(phaseRing < 1.0f ? bmAlpha : bmNone);
+        #endif
         game->getMesh()->renderBuffer(indices, COUNT(indices), vertices, COUNT(vertices));
     }
 

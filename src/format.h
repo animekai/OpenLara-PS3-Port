@@ -4762,12 +4762,19 @@ namespace TR {
             }
             swap16Arr(floors, floorsCount);
             swap32Arr(meshOffsets, meshOffsetsCount);
-            swap16Arr(states, statesCount * 3);
-            swap16Arr(ranges, rangesCount * 3);
+            swap16Arr(states, statesCount * (sizeof(AnimState) / 2));
+            swap16Arr(ranges, rangesCount * (sizeof(AnimRange) / 2)); // AnimRange tiene 4 uint16: low/high/nextAnimation/nextFrame
             swap16Arr(commands, commandsCount);
             swap32Arr(nodesData, nodesDataSize);
             swap16Arr(frameData, frameDataSize);
-            swap16Arr(staticMeshes, staticMeshesCount * (sizeof(StaticMesh) / 2));
+            for (int i = 0; i < staticMeshesCount; i++) { // StaticMesh tiene un uint32: swapear campo a campo
+                StaticMesh &sm = staticMeshes[i];
+                sm.id = swap32(sm.id);
+                sm.mesh = swap16(sm.mesh);
+                swap16Arr(&sm.vbox, sizeof(MinMax) / 2);
+                swap16Arr(&sm.cbox, sizeof(MinMax) / 2);
+                sm.flags = swap16(sm.flags);
+            }
             // boxes: leido por readBoxes() con stream.read(escalar) que ya hace swap; NO volver a swapear
             swap16Arr(overlaps, overlapsCount);
             swap16Arr(soundsMap, 256);
