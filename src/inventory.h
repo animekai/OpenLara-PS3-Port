@@ -575,6 +575,9 @@ struct Inventory {
 
         if (!stream) {
             inv->titleTimer = 0.0f;
+            #ifdef _OS_PS3
+                ps3Log("[TITLE] BG NULL -> fondo negro (falta TITLEH.PCX)");
+            #endif
             return;
         }
         inv->titleTimer = inv->game->getLevel()->isTitle() ? 0.0f : 3.0f;

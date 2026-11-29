@@ -368,6 +368,7 @@ int main(int argc, char **argv) {
     gcmPresent(pix); ps3Log("[VIDEO-TEST] GCM nativo 1280x720 listo!");
     strcpy(contentDir, "/dev_hdd0/game/OPENLARA0/USRDIR/data/"); strcpy(cacheDir, "/dev_hdd0/openlara_ps3/"); strcpy(saveDir, cacheDir);
     chkFile("/dev_hdd0/game/OPENLARA0/USRDIR/data/level/TITLE.PHD");
+    chkFile("/dev_hdd0/game/OPENLARA0/USRDIR/data/textures/TITLEH.PCX");
     chkFile("/dev_hdd0/game/OPENLARA0/USRDIR/data/level/LEVEL1.PHD");
     timeval t; gettimeofday(&t, NULL); startTime = t.tv_sec; sndInit(); inputInit();
     ps3SetStage("GAME_INIT"); Core::settings.audio.music = 20; Game::init((char*)"level/TITLE.PHD");
