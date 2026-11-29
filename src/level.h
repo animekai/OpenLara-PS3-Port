@@ -3649,7 +3649,7 @@ struct Level : IGame {
 
             #ifdef _GAPI_SW
                 if (swHudTex) { // el atlas de glyphs es un proxy sin memoria: usar textura RGBA propia
-                    game->getMesh()->dynEnd();
+                    getMesh()->dynEnd();
                     swHudTex->bind(sDiffuse);
                 }
             #endif
@@ -3672,9 +3672,9 @@ struct Level : IGame {
 
             #ifdef _GAPI_SW
                 if (swHudTex) {
-                    game->getMesh()->dynEnd();
+                    getMesh()->dynEnd();
                     atlasGlyphs->bind(sDiffuse);
-                    game->getMesh()->dynBegin();
+                    getMesh()->dynBegin();
                 }
             #endif
 
