@@ -762,7 +762,10 @@ struct Door : Controller {
     
     virtual void update() {
         updateAnimation(true);
-        int targetState = isActive() ? STATE_OPEN : STATE_CLOSE;
+        // Una puerta accionada por palanca se queda abierta aunque el timer
+        // del comando ACTIVATE expire o el switch se vuelva a disparar.
+        bool shouldOpen = leverOpen || isActive();
+        int targetState = shouldOpen ? STATE_OPEN : STATE_CLOSE;
 
         if (state != targetState)
             animation.setState(targetState);

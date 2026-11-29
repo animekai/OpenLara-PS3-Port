@@ -5,6 +5,8 @@
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
+#include <fcntl.h>
+#include <signal.h>
 #include <sys/stat.h>
 #include <SDL2/SDL.h>
 #ifndef PKG_BUILD_STAMP
@@ -17,7 +19,18 @@ static FILE *g_logFile = NULL;
 static SDL_mutex *g_logMutex = NULL;
 static volatile bool g_logEnabled = false;
 static char g_stage[128] = "BOOT";
+static int  g_diagFd = -1;
 static inline void ps3SetStage(const char *s) { if (s) { strncpy(g_stage, s, 127); g_stage[127] = 0; } }
+
+// Diagnóstico de emergencia: escritura raw, sin stdio ni mutex, para que
+// funcione incluso si el log principal se bloquea o el proceso muere.
+static inline void ps3DiagInit() {
+    g_diagFd = open("/dev_hdd0/openlara_diag.log", O_WRONLY | O_CREAT | O_APPEND, 0644);
+}
+static inline void ps3DiagWrite(const char *buf, int len) {
+    if (g_diagFd >= 0 && len > 0) (void)write(g_diagFd, buf, len);
+}
+static inline void ps3DiagMsg(const char *msg) { ps3DiagWrite(msg, (int)strlen(msg)); }
 static inline void ps3Log(const char *fmt, ...) {
     if (!g_logEnabled) return;
     // Sin mutex: si el hilo principal muere/bloquea mientras lo tiene, el
@@ -43,6 +56,11 @@ static inline int ps3HeartbeatThread(void *data) {
     while (g_logEnabled) {
         SDL_Delay(500);
         if (!g_logEnabled) break;
+        time_t now = time(NULL); struct tm *t = localtime(&now); char tb[32] = "00:00:00";
+        if (t) strftime(tb, sizeof(tb), "%H:%M:%S", t);
+        char raw[192];
+        sprintf(raw, "[%s] [HEARTBEAT-RAW] stage=%s\n", tb, g_stage);
+        ps3DiagWrite(raw, (int)strlen(raw)); // primero: nunca depende de stdio
         ps3Log("[HEARTBEAT] stage=%s", g_stage);
     }
     return 0;

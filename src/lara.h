@@ -2149,9 +2149,15 @@ struct Lara : Character {
 
                     if (flags.once)
                         break;
-                    // Una puerta accionada por palanca debe quedarse abierta:
-                    // timer=0 => isActive() no cuenta atrás y no vuelve a cerrarse.
-                    controller->timer = (info.trigger == TR::Level::Trigger::SWITCH && e.isDoor()) ? 0.0f : timer;
+                    // Una puerta accionada por palanca debe quedarse abierta.
+                    // timer=0 evita la cuenta atrás; leverOpen la fija aunque
+                    // el switch se dispare de nuevo o se rearmen los flags.
+                    bool leverDoor = (info.trigger == TR::Level::Trigger::SWITCH && e.isDoor());
+                    controller->timer = leverDoor ? 0.0f : timer;
+                    if (leverDoor) {
+                        controller->leverOpen = true;
+                        ps3Log("[DOOR] entity=%d fijada abierta por palanca", int(cmd.args));
+                    }
 
                     if (info.trigger == TR::Level::Trigger::SWITCH)
                         flags.active ^= info.trigInfo.mask;

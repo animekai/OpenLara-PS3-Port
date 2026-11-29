@@ -109,6 +109,7 @@ struct Controller {
     static Controller *first;
     Controller  *next;
     bool         inList; // pertenencia real a la lista (next no basta: deactivate(false) lo deja a NULL en la cola)
+    bool         leverOpen; // puerta abierta por palanca: no debe cerrarse nunca
 
     IGame       *game;
     TR::Level   *level;
@@ -158,7 +159,7 @@ struct Controller {
 
     float waterLevel, waterDepth;
 
-    Controller(IGame *game, int entity) : next(NULL), inList(false), game(game), level(game->getLevel()), entity(entity), animation(level, getModel(), level->entities[entity].flags.smooth), state(animation.state), invertAim(false), layers(0), explodeMask(0), explodeParts(0), lastPos(0) {
+    Controller(IGame *game, int entity) : next(NULL), inList(false), leverOpen(false), game(game), level(game->getLevel()), entity(entity), animation(level, getModel(), level->entities[entity].flags.smooth), state(animation.state), invertAim(false), layers(0), explodeMask(0), explodeParts(0), lastPos(0) {
         const TR::Entity &e = getEntity();
         lockMatrix  = false;
         matrix.identity();

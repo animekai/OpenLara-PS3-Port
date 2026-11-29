@@ -1,4 +1,5 @@
 #include <string.h>
+#include <cstdio>
 #include <malloc.h>
 #include <sys/time.h>
 #include <sys/stat.h>
@@ -345,8 +346,19 @@ void inputUpdate() {
     Input::setJoyPos(0, jkL, joyL); Input::setJoyPos(0, jkR, joyR);
 }
 void chkFile(const char *p) { struct stat s; ps3Log(stat(p, &s) == 0 ? "[FILE] OK %s (%ldB)" : "[FILE] FALTA %s", p, (long)s.st_size); }
+
+static void ps3CrashHandler(int sig) {
+    char buf[160];
+    sprintf(buf, "\n[CRASH] signal=%d stage=%s\n", sig, g_stage);
+    ps3DiagWrite(buf, (int)strlen(buf));
+    _exit(1);
+}
+
 int main(int argc, char **argv) {
-    (void)argc; (void)argv; ps3LogInit(); ps3HeartbeatStart(); ps3SetStage("SYSMODULE");
+    (void)argc; (void)argv; ps3LogInit(); ps3DiagInit();
+    signal(SIGSEGV, ps3CrashHandler); signal(SIGILL, ps3CrashHandler);
+    signal(SIGFPE, ps3CrashHandler); signal(SIGABRT, ps3CrashHandler);
+    ps3HeartbeatStart(); ps3SetStage("SYSMODULE");
     ps3Log("[SYS] PNGDEC=0x%x FS=0x%x", sysModuleLoad(SYSMODULE_PNGDEC), sysModuleLoad(SYSMODULE_FS));
     gcmInitVideo(); ps3SetStage("SDL_AUDIO"); SDL_Init(SDL_INIT_AUDIO);
     uint32 *pix = new uint32[WIN_W * WIN_H]; memset(pix, 0, WIN_W * WIN_H * 4);
