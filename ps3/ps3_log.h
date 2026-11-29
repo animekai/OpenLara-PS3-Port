@@ -20,7 +20,8 @@ static char g_stage[128] = "BOOT";
 static inline void ps3SetStage(const char *s) { if (s) { strncpy(g_stage, s, 127); g_stage[127] = 0; } }
 static inline void ps3Log(const char *fmt, ...) {
     if (!g_logEnabled) return;
-    if (g_logMutex) SDL_LockMutex(g_logMutex);
+    // Sin mutex: si el hilo principal muere/bloquea mientras lo tiene, el
+    // heartbeat también se congela y el log deja de decir en qué fase está.
     if (!g_logFile) { g_logFile = fopen("/dev_hdd0/openlara_ps3.log", "a"); }
     if (g_logFile) {
         time_t now = time(NULL); struct tm *t = localtime(&now); char tb[32] = "00:00:00";
@@ -29,7 +30,6 @@ static inline void ps3Log(const char *fmt, ...) {
         va_list a; va_start(a, fmt); vfprintf(g_logFile, fmt, a); va_end(a);
         fprintf(g_logFile, "\n"); fflush(g_logFile);
     }
-    if (g_logMutex) SDL_UnlockMutex(g_logMutex);
 }
 static inline void ps3LogEnable() { if (!g_logEnabled) { g_logEnabled = true; ps3Log("=== LOG ACTIVADO POR USUARIO (L3+R3) ==="); } }
 static inline void ps3LogInit() { FILE *f = fopen("/dev_hdd0/openlara_ps3.log", "w"); if (f) { fprintf(f, "PKG_FILE_NAME=%s\n", PKG_FILE_NAME); fclose(f); } g_logMutex = SDL_CreateMutex(); g_logEnabled = true; ps3Log("INICIO - %s", PKG_BUILD_STAMP); }

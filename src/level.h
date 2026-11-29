@@ -3597,9 +3597,11 @@ struct Level : IGame {
             static float lastHudLog = -1.0f;
             if (params->time - lastHudLog > 2.0f) {
                 lastHudLog = params->time;
+                ps3RenderStage("HUD_LOG");
                 ps3Log("[HUD] tt=%.1f inv=%d spec=%d aspect=%.3f W=%.0f pos=(%.0f,%.0f) hp=%.2f o2=%.2f",
                     inventory->titleTimer, inventory->active ? 1 : 0, camera->spectator ? 1 : 0,
                     camera->aspect, UI::width, pos.x, pos.y, player->health, player->oxygen);
+                ps3RenderStage("HUD_LOG_DONE");
             }
 
             if (!player->dozy && (player->stand == Lara::STAND_ONWATER || player->stand == Character::STAND_UNDERWATER)) {
