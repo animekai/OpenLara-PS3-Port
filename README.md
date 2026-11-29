@@ -2,7 +2,7 @@
 
 Port no oficial de [OpenLara](https://github.com/XProger/OpenLara) (motor de Tomb Raider I) a **PlayStation 3** con **PSL1GHT**, SDL2 y renderizador por software (`_GAPI_SW`). Probado en **PS3 Super Slim con HEN**.
 
-> **Estado: v0.1 en desarrollo.** El juego arranca, se mueve y es jugable en `LEVEL1`; la casa de Lara (`GYM`) ya carga correctamente. Quedan por validar en hardware el inicio de `LEVEL2` y la natación en la piscina. **No dar por terminado el juego completo todavía.**
+> **Estado: v0.1 en desarrollo.** `LEVEL1` se ha **completado de principio a fin** en hardware (incluida la palanca, la puerta, las escaleras y el punto de guardado, que carga correctamente). `LEVEL2` ya inicia: se ha llegado a la sala inundada y a su palanca. La casa de Lara (`GYM`) carga correctamente. **Quedan pendientes el daño de armas/enemigos, las barras del HUD y el fondo del título.** No dar por terminado el juego completo todavía.
 
 ---
 
@@ -11,19 +11,24 @@ Port no oficial de [OpenLara](https://github.com/XProger/OpenLara) (motor de Tom
 - Arranque a 1280x720, audio SDL2 a 44,1 kHz y mando DualShock 3.
 - Carga de `.PHD` desde `/dev_hdd0/game/OPENLARA0/USRDIR/data/level/`, incluido `GYM.PHD` (casa de Lara).
 - Lectura **Big-Endian** correcta de niveles TR1 (`fixEndianPC()`, bitfields de `Room::Flags`, sprites y texturas).
-- Fondos RGBA del menú/título y pantalla de carga del GYM (`GYMLOAD.PCX`, 640x480).
+- **Presentación RSX estable**: espera del flip anterior antes de encolar otro, buffers de comandos 1 MB / host 32 MB y watchdog de 5 s. Eliminados los cuelgues en `PRESENT_FLIP_SUBMIT`.
+- **Lista de entidades protegida**: `Controller::inList` evita ciclos al reactivar una entidad en la cola, con guard en `clearInactive()` y en la carga de checkpoint.
+- **Puertas y trampillas de palanca se quedan abiertas** (`leverOpen`), con animación y sin cierre por temporizador.
+- Guardado y carga de partida en el cristal de `LEVEL1` (checkpoint) comprobados en hardware.
 - Menú de trucos: `LEVEL SELECT`, `TELEPORT`, `FPS` (20/30/60), `INF HP` y `CLOSE`.
 - Teleports a palancas: buscan la entidad `SWITCH` real en el `.PHD`, colocan a Lara delante y mirando hacia ella. Por ahora solo `LEVEL1` tiene 2 teleports asignados.
 - Salida de emergencia a XMB con **SELECT + START** (tiene prioridad incluso con el menú abierto).
-- Logs con `PKG_FILE_NAME=`, timestamps, etapa actual y **heartbeat cada 500 ms**.
-- Guardas anti-bucle en el pathfinding de enemigos (`ZoneCache::findPath`) y índices de cajas/overlaps validados, para evitar cuelgues de mutantes al cambiar de nivel.
-- Publicación automática por FTP: `make pkg` borra los PKG anteriores de OpenLara en la PS3 y sube el nuevo.
+- Logs con `PKG_FILE_NAME=`, timestamps, etapa actual y **heartbeat cada 500 ms**, más `/dev_hdd0/openlara_diag.log` con heartbeatraw y captura de señales (`SIGSEGV`/`SIGILL`/`SIGFPE`/`SIGABRT`).
+- Guardas anti-bucle en el pathfinding de enemigos (`ZoneCache::findPath`) y en portales/sectores.
+- Publicación automática por FTP: `make pkg` sube el PKG, lo instala con webMAN MOD, verifica el sello `MMDD-HHMM` en `PARAM.SFO` y lo borra de la consola. Respaldo local en `backups/`.
 
-## Pendiente de validación
+## Pendiente de validación / corrección
 
-- Confirmar el inicio de `LEVEL2` y el recorrido con mutantes (detectado en `LEVEL10B`; el log marca la última etapa con `stage=ENEMY_PATH_<ent>` o `stage=LEVEL_CTRL_<ent>_t<tipo>` si se cuelga).
-- Natación en la piscina y fondos negros en algunas habitaciones.
-- Salto y botones de acción, guardado de partida, videos `.RPL` y modo Demo.
+- **Daño de armas y enemigos**: confirmar que las pistolas hieren a lobos/murciélagos y que estos hieren a Lara. Recordar que `△` saca el arma y `X` dispara; `□` es saltar. Comprobar que el cheat `INF HP` esté en OFF.
+- **HUD**: las barras de vida y oxígeno no se ven actualmente, aunque los valores existen en el log (`[HUD] hp=... o2=...`).
+- **Fondo del título**: sale negro. Falta `textures/TITLEH.PCX` en `USRDIR/data/textures/` (el `TITLE.PHD` solo contiene el nivel, no la imagen). Subir ese archivo y regenerar el PKG con el `chkFile` nuevo.
+- **Trampilla del nivel 2**: corregida para quedarse abierta (`1129-0057`), pendiente de probar en la sala inundada.
+- Recorrido completo de `LEVEL2` y natación; videos `.RPL` y modo Demo.
 
 ---
 
@@ -58,7 +63,7 @@ Los assets no van dentro del PKG. Se instalan una vez en:
 /dev_hdd0/game/OPENLARA0/USRDIR/data/
 ├── level/      # TITLE.PHD, LEVEL1.PHD, GYM.PHD, LEVEL2.PHD, ...
 ├── audio/      # pistas .ogg
-├── textures/   # GYMLOAD.PCX y texturas del juego
+├── textures/   # GYMLOAD.PCX, TITLEH.PCX (fondo del título) y texturas del juego
 └── video/      # .RPL
 ```
 
@@ -101,12 +106,17 @@ PKG_FILE_NAME=OpenLara_PS3_v0.1_MMDD-HHMM.pkg
 [12:34:56] [v0.1 (MMDD-HHMM)] [HEARTBEAT] stage=MAIN_LOOP
 ```
 
-Para bajarlo o borrarlo:
+También se escribe `/dev_hdd0/openlara_diag.log` con escritura raw (sin stdio): heartbeat independiente y líneas `[CRASH] signal=N stage=...` si el proceso recibe una señal. Es la fuente fiable cuando el log principal se congela.
+
+Para bajarlos o borrarlos:
 
 ```bash
 curl -s "ftp://192.168.100.82:21/dev_hdd0/openlara_ps3.log" -o openlara.log
+curl -s "ftp://192.168.100.82:21/dev_hdd0/openlara_diag.log" -o openlara_diag.log
 curl -s "ftp://192.168.100.82:21/dev_hdd0/openlara_ps3.log" -Q "DELE /dev_hdd0/openlara_ps3.log"
 ```
+
+> Cada proyecto PS3 debe escribir **solo** en su propio log; otra aplicación escribiendo en `/dev_hdd0/openlara_ps3.log` mezcla identidades e invalidaba el diagnóstico.
 
 Comandos útiles de webMAN MOD (puerto 80):
 
