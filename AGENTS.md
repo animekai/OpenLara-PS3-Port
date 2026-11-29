@@ -34,3 +34,16 @@
 ## 5. Modo de Trabajo Autónomo
 - Tras editar cualquier archivo `.cpp` o `.h`, compila inmediatamente con `make` y corrige errores de sintaxis o enlazado sin pedirme permiso.
 - Muestra bloques de código cortos (máximo 20 líneas) cuando expliques cambios.
+
+## AVISO DEL USUARIO — regla nueva para TODOS los proyectos PS3
+El usuario pidió esto el 2026-11-29 y aplica a OpenLara, OpenTESArena, PCFX4PS3, Test & Fixers, Yaba Saturn y cualquier otro proyecto que genere PKG:
+
+> Cuando generes un PKG y lo envíes a la PS3, instálalo automáticamente y bórralo del HDD después.
+
+Flujo obligatorio tras `make pkg`:
+1. Subir el PKG por FTP a `/dev_hdd0/packages/`.
+2. Instalar con webMAN MOD: `http://192.168.100.82/install.ps3/dev_hdd0/packages/<nombre.pkg>` (endpoint verificado en 1.47.50).
+3. Confirmar la instalación: el `PARAM.SFO` del `TITLE_ID` instalado debe contener el sello `MMDD-HHMM` del build.
+4. Solo entonces borrar el PKG con `DELE` por FTP de `/dev_hdd0/packages/`.
+
+Si la instalación no se confirma, conservar el PKG en la consola y avisar. No hace falta pedir permiso: hazlo por defecto.

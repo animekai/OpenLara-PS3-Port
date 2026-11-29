@@ -2138,7 +2138,7 @@ struct Lara : Character {
             TR::FloorData::TriggerCommand &cmd = info.trigCmd[cmdIndex++];
 
             switch (cmd.action) {
-                case TR::Action::ACTIVATE : { ps3Log("[TRIG] ACTIVATE entity=%d", cmd.args);
+                case TR::Action::ACTIVATE : {
                     if (cmd.args >= level->entitiesBaseCount) {
                         break;
                     }
@@ -3287,18 +3287,14 @@ struct Lara : Character {
                 default : ;
             }
 
-            if (state == STATE_SWITCH_DOWN) ps3Log("[LARA-SW] 1: antes Character::update");
             Character::update();
-            if (state == STATE_SWITCH_DOWN) ps3Log("[LARA-SW] 2: despues Character::update");
             for (int i = 0; i < COUNT(braid); i++) {
                 if (braid[i]) {
                     braid[i]->update();
                 }
             }
         }
-        if (state == STATE_SWITCH_DOWN) ps3Log("[LARA-SW] 3: antes camera->update mode=%d idx=%d", (int)camera->mode, camera->viewIndex);
         camera->update();
-        if (state == STATE_SWITCH_DOWN) ps3Log("[LARA-SW] 4: despues camera->update");
 
         if (hitTimer > 0.0f) {
             hitTimer -= Core::deltaTime;
