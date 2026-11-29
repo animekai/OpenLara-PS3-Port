@@ -783,13 +783,14 @@ struct TrapDoor : Controller {
     TrapDoor(IGame *game, int entity) : Controller(game, entity) {}
     
     virtual bool isCollider() {
-        int targetState = isActive(false) ? STATE_OPEN : STATE_CLOSE;
+        int targetState = (leverOpen || isActive(false)) ? STATE_OPEN : STATE_CLOSE;
         return state == targetState && state == STATE_CLOSE;
     }
 
     virtual void update() {
         updateAnimation(true);
-        int targetState = isActive() ? STATE_OPEN : STATE_CLOSE;
+        // Trampilla accionada por palanca: se queda abierta igual que las puertas.
+        int targetState = (leverOpen || isActive()) ? STATE_OPEN : STATE_CLOSE;
 
         if (state != targetState)
             animation.setState(targetState);
