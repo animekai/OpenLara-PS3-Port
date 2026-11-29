@@ -2136,6 +2136,14 @@ struct Lara : Character {
                 return;
         }
 
+        #ifdef _OS_PS3
+            if (info.trigger == TR::Level::Trigger::HEAVY && info.trigCmdCount)
+                ps3Log("[TRIG-HEAVY] from=%d room=%d cmds=%d type=%d first=%d",
+                       int(controller->getEntity().type), controller->getRoomIndex(),
+                       info.trigCmdCount, int(info.trigger),
+                       info.trigCmdCount ? int(info.trigCmd[0].args) : -1);
+        #endif
+
         bool needFlip = false;
         TR::Effect::Type effect = TR::Effect::NONE;
 

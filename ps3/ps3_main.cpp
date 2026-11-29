@@ -23,7 +23,6 @@
 #define WIN_H 720
 unsigned int startTime;
 int osGetTimeMS() { static uint64 base = 0; uint64 tb = __builtin_ppc_get_timebase(); if (!base) base = tb; return int((tb - base) / 79800ULL) + 1; }
-static int ps3FpsTarget() { return fpsIndex == 0 ? 20 : (fpsIndex == 1 ? 30 : 60); }
 bool osJoyReady(int index) { return index == 0; }
 void osJoyVibrate(int index, float L, float R) { (void)index; (void)L; (void)R; }
 gcmContextData *gcmCtx = NULL; uint32_t *gcmBuf[2]; uint32_t gcmOff[2]; int gcmCur = 0;
