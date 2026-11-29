@@ -393,7 +393,10 @@ int main(int argc, char **argv) {
             }
             if (infHP && Game::level && Game::level->players && Game::level->players[0]) {
                 Lara *l = *Game::level->players;
-                if (l->health < LARA_MAX_HEALTH) l->health = LARA_MAX_HEALTH;
+                if (l->health < LARA_MAX_HEALTH) {
+                    ps3Log("[CHEAT] INF_HP refill hp=%.0f -> %.0f", l->health, LARA_MAX_HEALTH);
+                    l->health = LARA_MAX_HEALTH;
+                }
             }
             Game::render();
             if (cheatsOpen) menuDraw(pix);

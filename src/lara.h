@@ -1111,6 +1111,8 @@ struct Lara : Character {
         }
 
         if (shots) {
+            ps3Log("[SHOT] wpn=%d shots=%d hits=%d target=%d ammo=%d", int(wpnCurrent), shots, hits,
+                   arms[0].target ? int(arms[0].target->getEntity().type) : -1, wpnAmmo ? *wpnAmmo : -1);
             saveStats.ammoUsed += ((wpnCurrent == TR::Entity::SHOTGUN) ? 1 : 2);
 
             game->playSound(wpnGetSound(), pos, Sound::PAN);
@@ -1605,9 +1607,12 @@ struct Lara : Character {
 
         if (health <= 0.0f && hitType != TR::HIT_FALL) return;
 
+        float hpBefore = health;
         damageTime = LARA_DAMAGE_TIME;
 
         Character::hit(damage, enemy, hitType);
+        ps3Log("[LARA-HIT] dmg=%.1f hp=%.1f->%.1f type=%d by=%d dozy=%d",
+               damage, hpBefore, health, int(hitType), enemy ? int(enemy->getEntity().type) : -1, (int)dozy);
 
         hitTimer = LARA_VIBRATE_HIT_TIME;
 

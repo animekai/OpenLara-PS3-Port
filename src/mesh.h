@@ -1336,6 +1336,10 @@ struct MeshBuilder {
         for (int i = 0; i < 4; i++) {
             Vertex &v = vertices[vCount + i];
             v.normal  = short4( 0, 0, 0, 0 );
+            // El renderizador por software usa color.w == 142 como centinela
+            // de "geometria coloreada"; sin inicializar, vertices reutilizados
+            // hacen que las barras del HUD se dibujen sin textura.
+            v.color   = ubyte4( 255, 255, 255, 255 );
             if (color2 != 0 && (i == 0 || i == 3))
                 v.light.value = color2;
             else
@@ -1378,6 +1382,7 @@ struct MeshBuilder {
         for (int i = 0; i < 8; i++) {
             Vertex &v = vertices[vCount + i];
             v.normal      = short4( 0, 0, 0, 0 );
+            v.color       = ubyte4( 255, 255, 255, 255 );
             v.light.value = color1;
             v.texCoord    = uv;
         }
@@ -1398,6 +1403,7 @@ struct MeshBuilder {
         for (int i = 0; i < 8; i++) {
             Vertex &v = vertices[vCount + i];
             v.normal      = short4( 0, 0, 0, 0 );
+            v.color       = ubyte4( 255, 255, 255, 255 );
             v.light.value = color2;
             v.texCoord    = uv;
         }

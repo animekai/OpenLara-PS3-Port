@@ -290,15 +290,21 @@ struct Enemy : Character {
     }
 
     virtual void hit(float damage, Controller *enemy = NULL, TR::HitType hitType = TR::HIT_DEFAULT) {
+        float hpBefore = health;
         if (hitSound > -1 && health > 0.0f) 
             game->playSound(hitSound, pos, Sound::PAN);
         Character::hit(damage, enemy, hitType);
+        ps3Log("[ENEMY-HIT] type=%d dmg=%.1f hp=%.1f->%.1f by=%d",
+               int(getEntity().type), damage, hpBefore, health, enemy ? int(enemy->getEntity().type) : -1);
         wound = true;
     };
 
     void bite(int joint, const vec3 &offset, float damage) {
         ASSERT(target);
+        float hpBefore = target->health;
         target->hit(damage, this);
+        ps3Log("[BITE] e=%d t=%d dmg=%.1f hp=%.1f->%.1f",
+               int(getEntity().type), int(target->getEntity().type), damage, hpBefore, target->health);
         if (joint >= 0)
             game->addEntity(TR::Entity::BLOOD, target->getRoomIndex(), getJoint(joint) * offset);
     }

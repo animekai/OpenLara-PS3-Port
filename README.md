@@ -2,7 +2,7 @@
 
 Port no oficial de [OpenLara](https://github.com/XProger/OpenLara) (motor de Tomb Raider I) a **PlayStation 3** con **PSL1GHT**, SDL2 y renderizador por software (`_GAPI_SW`). Probado en **PS3 Super Slim con HEN**.
 
-> **Estado: v0.1 en desarrollo.** `LEVEL1` se ha **completado de principio a fin** en hardware (incluida la palanca, la puerta, las escaleras y el punto de guardado, que carga correctamente). `LEVEL2` ya inicia: se ha llegado a la sala inundada y a su palanca. La casa de Lara (`GYM`) carga correctamente. **Quedan pendientes el daño de armas/enemigos, las barras del HUD y el fondo del título.** No dar por terminado el juego completo todavía.
+> **Estado: v0.1 en desarrollo.** `LEVEL1` se ha **completado de principio a fin** en hardware (incluida la palanca, la puerta, las escaleras y el punto de guardado, que carga correctamente). `LEVEL2` ya inicia: se ha llegado a la sala inundada y a su palanca. La casa de Lara (`GYM`) carga correctamente. **Quedan pendientes por validar en hardware: el daño de armas/enemigos, las barras del HUD y el fondo del título.** No dar por terminado el juego completo todavía.
 
 ---
 
@@ -25,7 +25,8 @@ Port no oficial de [OpenLara](https://github.com/XProger/OpenLara) (motor de Tom
 ## Pendiente de validación / corrección
 
 - **Daño de armas y enemigos**: confirmar que las pistolas hieren a lobos/murciélagos y que estos hieren a Lara. Recordar que `△` saca el arma y `X` dispara; `□` es saltar. Comprobar que el cheat `INF HP` esté en OFF.
-- **HUD**: las barras de vida y oxígeno no se ven actualmente, aunque los valores existen en el log (`[HUD] hp=... o2=...`).
+- **HUD**: corregido el color residual de los vértices de barras (`color.w == 142` se interpretaba como geometría coloreada y descartaba la textura del atlas). Pendiente de validar en hardware.
+- **Diagnóstico de combate**: nuevos logs `[SHOT]`, `[ENEMY-HIT]`, `[BITE]`, `[LARA-HIT]` y `[CHEAT] INF_HP refill` para distinguir un fallo real de un botón/cheat mal interpretado.
 - **Fondo del título**: sale negro. Falta `textures/TITLEH.PCX` en `USRDIR/data/textures/` (el `TITLE.PHD` solo contiene el nivel, no la imagen). Subir ese archivo y regenerar el PKG con el `chkFile` nuevo.
 - **Trampilla del nivel 2**: corregida para quedarse abierta (`1129-0057`), pendiente de probar en la sala inundada.
 - Recorrido completo de `LEVEL2` y natación; videos `.RPL` y modo Demo.
