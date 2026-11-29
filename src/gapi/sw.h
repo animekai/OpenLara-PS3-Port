@@ -487,6 +487,8 @@ namespace GAPI {
                     uint32 vv = v < 32767u ? v : 32767u;
                     int tx = int(uu * uint32(tw - 1) / 32767u);
                     int ty = int((32767u - vv) * uint32(th - 1) / 32767u);
+                    // TITLEH.PCX se convierte a RGBA8888 en memoria Big-Endian:
+                    // el uint32 leido es 0xAARRGGBB (canales ya en orden).
                     uint32 c = ((uint32*)rgbaTex->memory)[ty * tw + tx];
                     int a = int(uint8(c >> 24)) * int(uint8(S.a >> 16)) / 255;
 

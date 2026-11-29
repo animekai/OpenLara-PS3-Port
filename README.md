@@ -26,8 +26,8 @@ Port no oficial de [OpenLara](https://github.com/XProger/OpenLara) (motor de Tom
 
 - **Daño de armas y enemigos**: corregido el byte-swapping de `Mesh::center` (`short3` se leía raw y las esferas de colisión quedaban desplazadas). **Validado en hardware** (`[SHOT] hits=1`, `[ENEMY-HIT]`, `[BITE]`, `[LARA-HIT]`). `△` saca el arma y `X` dispara; `□` es saltar.
 - **HUD**: en SW el atlas de `CommonTex` no se genera (`SPLIT_BY_TILE`); se creó una textura RGBA propia y se separó su batch del de los glyphs. **Validado en hardware** (barras visibles). Corregido el orden de canales: la vida es marrón/naranja y el oxígeno azul celeste, como en TR1.
-- **FPS**: el menú sólo limitaba 20/30 con un busy-spin y `FPS 60` era un no-op. Ahora el present sigue el VSync y la lógica corre cada 3/2/1 frames según 20/30/60, leyendo el mando en todos los frames. Pendiente de validar en hardware.
-- **Fondo del título**: el asset carga correctamente (`[TITLE] BG loaded`, `orig=640x480`). Causa encontrada: doble escalado (`mModel` 1/32767 + `mProj`) reducía el quad a un subpíxel. Corregido junto con el vuelco V del rasterizador SW. Pendiente de validar en hardware.
+- **FPS**: limitador por reloj real (50/33/16 ms) con mando leído cada frame; se añadió un contador de FPS real en pantalla (abajo a la derecha) para comparar 20/30/60. En salas pesadas el render no alcanza 60 (`DIP` alto).
+- **Fondo del título**: el asset carga y se ve, pero aparece por encima de los ítems del menú y con tono verde. Causa encontrada: doble escalado (`mModel` 1/32767 + `mProj`). Se ajusta el orden de dibujado (menú después del título) y el muestreo RGBA del PCX.
 - **Sangre y sombra de Lara**: no se ven al impactar/morder ni bajo Lara. Investigación en curso.
 - **Trampilla del nivel 2**: corregida para quedarse abierta (`1129-0057`), pendiente de probar en la sala inundada.
 - Recorrido completo de `LEVEL2` y natación; videos `.RPL` y modo Demo.

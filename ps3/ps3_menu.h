@@ -232,7 +232,22 @@ static void menuDrawLevelList(uint32_t *pix, const char *title, int sel) {
     menuText(pix, 320, 560, "UP/DN SELECT  X OK  O BACK", COL_DIM, 1);
 }
 
+// FPS real dibujado por el propio menu: se actualiza siempre que se abre el
+// menu o se pulsa X en FPS. No depende de la fuente del motor (atlas CommonTex).
+static int g_ps3FpsShown = 0;
+static int g_ps3FpsFrames = 0;
+static int g_ps3FpsLastMs = 0;
+static void menuSetFps(int fps) { g_ps3FpsShown = fps; }
+
+static void menuDrawFps(uint32_t *pix) {
+    char buf[12];
+    sprintf(buf, "%d FPS", g_ps3FpsShown);
+    menuFillRect(pix, 1020, 660, 244, 28, 0xFF000000);
+    menuText(pix, 1026, 664, buf, COL_BORDER, 1);
+}
+
 static void menuDraw(uint32_t *pix) {
+    menuDrawFps(pix); // contador siempre visible, tambien con el menu cerrado
     if (!cheatsOpen) return;
     menuFillRect(pix, 300, 100, 680, 520, COL_BG);
     menuFillRect(pix, 300, 100, 680, 4, COL_BORDER);

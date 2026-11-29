@@ -1432,6 +1432,13 @@ struct Controller {
 
         float alpha = lerp(0.7f, 0.9f, clamp((info.floor - boxA.max.y) / 1024.0f, 0.0f, 1.0f) );
         float lum   = 1.0f - alpha;
+        #ifdef _GAPI_SW
+            // El rasterizador SW ignora setBlendMode(bmMult): dibuja el blob
+            // con blending alfa normal. Usar un gris medio con alpha alto para
+            // que la sombra se vea sobre el sueldo sin tapar la textura.
+            lum = 0.35f;
+            alpha = 0.55f;
+        #endif
         Core::setMaterial(lum, lum, lum, alpha);
 
         Core::setDepthWrite(false);
