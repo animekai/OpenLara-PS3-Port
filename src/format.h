@@ -5706,6 +5706,16 @@ namespace TR {
                 stream.read(mesh.rCount);
             } else {
                 stream.read(mesh.center);
+                #ifdef _OS_PS3
+                    // short3 no tiene overload en Stream: el raw read NO hace swap.
+                    // Sin esto, las esferas de colision quedan en posiciones
+                    // erroneas y ningun disparo/mordisco/arma registraba impacto.
+                    if (version == VER_TR1_PC) {
+                        mesh.center.x = swap16((uint16)mesh.center.x);
+                        mesh.center.y = swap16((uint16)mesh.center.y);
+                        mesh.center.z = swap16((uint16)mesh.center.z);
+                    }
+                #endif
                 stream.read(mesh.radius);
 
                 if (version == VER_TR3_PSX) {

@@ -20,6 +20,11 @@ TR::TextureInfo &whiteRoom   = CommonTex[CTEX_WHITE_ROOM];
 TR::TextureInfo &whiteObject = CommonTex[CTEX_WHITE_OBJECT];
 TR::TextureInfo &whiteSprite = CommonTex[CTEX_WHITE_SPRITE];
 
+#ifdef _GAPI_SW
+    // En SW no hay atlas de CommonTex: las barras necesitan su propia textura RGBA.
+    GAPI::Texture *swHudTex = NULL;
+#endif
+
 #define PLANE_DETAIL 48
 #define CIRCLE_SEGS  16
 

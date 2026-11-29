@@ -1809,6 +1809,47 @@ struct Level : IGame {
             atlasSprites =
             atlasGlyphs  = new Texture(level.tiles8, level.tilesCount);
             GAPI::initPalette(level.palette, level.lightmap);
+
+            // SPLIT_BY_TILE compila fuera el bloque que rellena CommonTex[];
+            // en SW las barras del HUD necesitan una textura RGBA propia.
+            {
+                const int HUD_W = 128, HUD_H = 32, CELL = 32;
+                uint8 *hudData = new uint8[HUD_W * HUD_H * 4];
+                memset(hudData, 0, HUD_W * HUD_H * 4);
+                static const uint8 healthRows[5][3] = { {0x2C,0x5D,0x71}, {0x5E,0x81,0xAE}, {0x2C,0x5D,0x71}, {0x1B,0x45,0x57}, {0x16,0x30,0x4F} };
+                static const uint8 oxygenRows[5][3] = { {0x64,0x74,0x64}, {0xA4,0x78,0x48}, {0x64,0x74,0x64}, {0x4C,0x50,0x4C}, {0x30,0x30,0x30} };
+                for (int cell = 0; cell < 3; cell++) {
+                    for (int y = 0; y < HUD_H; y++) {
+                        int row = (y * 5) / HUD_H;
+                        for (int x = 0; x < CELL; x++) {
+                            uint8 *p = hudData + ((y * HUD_W) + cell * CELL + x) * 4;
+                            if (cell == 0) {
+                                p[0] = p[1] = p[2] = 255;
+                            } else {
+                                const uint8 (*rows)[3] = (cell == 1) ? healthRows : oxygenRows;
+                                p[0] = rows[row][0]; p[1] = rows[row][1]; p[2] = rows[row][2];
+                            }
+                            p[3] = 255;
+                        }
+                    }
+                }
+                swHudTex = new Texture(HUD_W, HUD_H, 1, FMT_RGBA, OPT_NEAREST, hudData);
+                delete[] hudData;
+
+                static const int hudCells[] = { CTEX_WHITE_SPRITE, CTEX_HEALTH, CTEX_OXYGEN };
+                for (int c = 0; c < 3; c++) {
+                    TR::TextureInfo &t = CommonTex[hudCells[c]];
+                    memset(&t, 0, sizeof(t));
+                    int x0 = c * CELL;
+                    short u0 = short((x0 + 1) * 32767 / HUD_W);
+                    short u1 = short((x0 + CELL - 1) * 32767 / HUD_W);
+                    t.texCoordAtlas[0] = short2( u0,     0 );
+                    t.texCoordAtlas[1] = short2( u1,     0 );
+                    t.texCoordAtlas[2] = short2( u1, 32767 );
+                    t.texCoordAtlas[3] = short2( u0, 32767 );
+                }
+                ps3Log("[HUD] textura RGBA propia creada %dx%d", HUD_W, HUD_H);
+            }
         #elif defined(_GAPI_GU)
             atlasRooms   =
             atlasObjects =
@@ -3606,6 +3647,13 @@ struct Level : IGame {
                 ps3RenderStage("HUD_LOG_DONE");
             }
 
+            #ifdef _GAPI_SW
+                if (swHudTex) { // el atlas de glyphs es un proxy sin memoria: usar textura RGBA propia
+                    game->getMesh()->dynEnd();
+                    swHudTex->bind(sDiffuse);
+                }
+            #endif
+
             if (!player->dozy && (player->stand == Lara::STAND_ONWATER || player->stand == Character::STAND_UNDERWATER)) {
                 UI::renderBar(CTEX_OXYGEN, pos, size, oxygen);
                 pos.y += 16.0f;
@@ -3621,6 +3669,14 @@ struct Level : IGame {
                         inventory->renderItemCount(inventory->items[index], pos, size.x);
                 }
             }
+
+            #ifdef _GAPI_SW
+                if (swHudTex) {
+                    game->getMesh()->dynEnd();
+                    atlasGlyphs->bind(sDiffuse);
+                    game->getMesh()->dynBegin();
+                }
+            #endif
 
             UI::renderHelp();
         }

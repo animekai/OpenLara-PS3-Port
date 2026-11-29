@@ -1815,6 +1815,16 @@ struct Inventory {
         short2 t0(short(tx * 32767), short(ty * 32767));
         short2 t1(t0.x + short(ax * 32767), t0.y + short(ay * 32767));
 
+        #ifdef _OS_PS3
+            static int titleDrawLog = 0;
+            if (titleDrawLog++ < 4 && background[0]) {
+                uint32 px0 = background[0]->memory ? ((uint32*)background[0]->memory)[0] : 0;
+                ps3Log("[TITLE-DRAW] tex=%dx%d orig=%dx%d mem=%p px0=0x%08X alpha=%d uv=(%d,%d)-(%d,%d)",
+                       background[0]->width, background[0]->height, background[0]->origWidth, background[0]->origHeight,
+                       (void*)background[0]->memory, px0, alpha, t0.x, t0.y, t1.x, t1.y);
+            }
+        #endif
+
         vertices[ 0].texCoord = short4(t0.x, t0.y, 0, 0);
         vertices[ 1].texCoord = short4(t1.x, t0.y, 0, 0);
         vertices[ 2].texCoord = short4(t1.x, t1.y, 0, 0);
@@ -1915,6 +1925,12 @@ struct Inventory {
     }
 
     void renderBackground(int view) {
+        #ifdef _OS_PS3
+            static int bgLog = 0;
+            if (bgLog++ < 4) ps3Log("[TITLE-BG] call active=%d tt=%.2f bg0=%p bg1=%p video=%d title=%d",
+                                    isActive() ? 1 : 0, titleTimer, (void*)background[0], (void*)background[1],
+                                    video ? 1 : 0, game->getLevel()->isTitle() ? 1 : 0);
+        #endif
         if (!isActive() && titleTimer == 0.0f)
             return;
 
