@@ -108,6 +108,7 @@ struct Controller {
 
     static Controller *first;
     Controller  *next;
+    bool         inList; // pertenencia real a la lista (next no basta: deactivate(false) lo deja a NULL en la cola)
 
     IGame       *game;
     TR::Level   *level;
@@ -157,7 +158,7 @@ struct Controller {
 
     float waterLevel, waterDepth;
 
-    Controller(IGame *game, int entity) : next(NULL), game(game), level(game->getLevel()), entity(entity), animation(level, getModel(), level->entities[entity].flags.smooth), state(animation.state), invertAim(false), layers(0), explodeMask(0), explodeParts(0), lastPos(0) {
+    Controller(IGame *game, int entity) : next(NULL), inList(false), game(game), level(game->getLevel()), entity(entity), animation(level, getModel(), level->entities[entity].flags.smooth), state(animation.state), invertAim(false), layers(0), explodeMask(0), explodeParts(0), lastPos(0) {
         const TR::Entity &e = getEntity();
         lockMatrix  = false;
         matrix.identity();
@@ -635,10 +636,13 @@ struct Controller {
     }
 
     virtual bool activate() {
-        if (flags.state == TR::Entity::asActive || next)
+        // Salvar el ciclo A->...->cola->A: un nodo inactivo en la cola tiene
+        // next==NULL pero SIGUE en la lista, y reinsertarlo la cerraria.
+        if (flags.state == TR::Entity::asActive || inList)
             return false;
         flags.invisible = false;
         flags.state = TR::Entity::asActive;
+        inList = true;
         next = first;
         first = this;
         return true;
@@ -662,14 +666,20 @@ struct Controller {
                 c = c->next;
             }
             next = NULL;
+            inList = false;
         }
     }
 
     static void clearInactive() {
         Controller *prev = NULL;
         Controller *c = first;
+        int guard = 0;
         while (c) {
-            Controller *next = c->next;
+            if (++guard > 4096) { // red de seguridad: nunca colgar el bucle
+                ps3Log("[CTRL] clearInactive: demasiados nodos, abortando");
+                break;
+            }
+            Controller *nextNode = c->next;
             if (c->flags.state == TR::Entity::asInactive) {
                 if (prev)
                     prev->next = c->next;
@@ -677,9 +687,10 @@ struct Controller {
                     first = c->next;
                 c->flags.state = TR::Entity::asNone;
                 c->next = NULL;
+                c->inList = false;
             } else
                 prev = c;
-            c = next;
+            c = nextNode;
         }
     }
 

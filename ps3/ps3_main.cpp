@@ -44,34 +44,54 @@ void gcmInitVideo() {
 }
 void gcmPresent(const uint32 *pix) {
     static bool firstFlip = true;
-    ps3RenderStage("PRESENT_COPY");
-    memcpy(gcmBuf[gcmCur], pix, WIN_W * WIN_H * 4);
+    static bool warnedStall = false;
 
-    // Patrón probado en cairo/OpenTESArena: esperar el flip ANTERIOR antes de pedir otro.
-    // Esperar después (como hasta 1128-2303) acaba bloqueando gcmSetFlip tras miles de frames.
+    // Patrón de los samples estables (cairo/blitting): esperar el flip ANTERIOR
+    // antes de tocar el buffer. Nunca resetear ni encolar otro flip si el
+    // anterior sigue pendiente: eso llena la cola RSX y bloquea gcmSetFlip.
     ps3RenderStage("PRESENT_FLIP_WAIT");
+    bool canFlip = true;
     int waitMs = 0;
     if (!firstFlip) {
         int startMs = osGetTimeMS();
-        while (gcmGetFlipStatus() != 0 && osGetTimeMS() - startMs < 100) {
-            sysUtilCheckCallback();
+        while (gcmGetFlipStatus() != 0) {
+            waitMs = osGetTimeMS() - startMs;
+            if (waitMs >= 5000) { // watchdog: no destruir el estado RSX
+                if (!warnedStall) {
+                    ps3Log("[PRESENT] flip pendiente >5s: suspension presentacion (no reset)");
+                    warnedStall = true;
+                }
+                canFlip = false;
+                break;
+            }
             usleep(200);
         }
-        waitMs = osGetTimeMS() - startMs;
-        gcmResetFlipStatus();
+        if (canFlip) {
+            waitMs = osGetTimeMS() - startMs;
+            gcmResetFlipStatus(); // solo tras una finalizacion real
+        }
     }
-    firstFlip = false;
 
-    ps3RenderStage("PRESENT_FLIP_SUBMIT");
-    if (gcmSetFlip(gcmCtx, gcmCur) == 0) {
-        rsxFlushBuffer(gcmCtx);
-        gcmSetWaitFlip(gcmCtx);
+    if (canFlip) {
+        warnedStall = false;
+        firstFlip = false;
+        ps3RenderStage("PRESENT_COPY");
+        memcpy(gcmBuf[gcmCur], pix, WIN_W * WIN_H * 4); // gcmCur ya esta libre
+
+        ps3RenderStage("PRESENT_FLIP_SUBMIT");
+        int rc = gcmSetFlip(gcmCtx, gcmCur);
+        if (rc == 0) {
+            rsxFlushBuffer(gcmCtx);
+            gcmSetWaitFlip(gcmCtx);
+        } else {
+            ps3Log("[PRESENT] gcmSetFlip error=%d", rc);
+        }
+        gcmCur ^= 1;
+
+        static int presentCount = 0;
+        if (++presentCount % 30 == 0)
+            ps3Log("[PRESENT] wait=%dms buf=%d", waitMs, gcmCur);
     }
-    gcmCur ^= 1;
-
-    static int presentCount = 0;
-    if (++presentCount % 30 == 0)
-        ps3Log("[PRESENT] wait=%dms buf=%d", waitMs, gcmCur);
 }
 #define SND_FRAME_SIZE 4
 #define SND_FRAMES 1024

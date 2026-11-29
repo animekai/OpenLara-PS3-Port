@@ -247,7 +247,8 @@ struct Level : IGame {
                     controller = (Controller*)level.entities[i].controller;
 
                 controller->setSaveData(*entity);
-                if (Controller::first != controller && controller->flags.state != TR::Entity::asNone) {
+                if (!controller->inList && controller->flags.state != TR::Entity::asNone) {
+                    controller->inList = true;
                     controller->next = Controller::first;
                     Controller::first = controller;
                 }
@@ -344,6 +345,7 @@ struct Level : IGame {
             Controller *controller = (Controller*)e.controller;
             if (controller) {
                 controller->next = NULL;
+                controller->inList = false;
                 controller->flags.state = TR::Entity::asNone;
                 if (i >= level.entitiesBaseCount) {
 
