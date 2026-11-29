@@ -2369,9 +2369,6 @@ struct Level : IGame {
 
                 updateEffect();
 
-                static int postLeverFrames = 0;
-                bool doorActive = (level.entitiesCount > 9 && level.entities[9].controller && ((Controller*)level.entities[9].controller)->isActive());
-                if (doorActive && postLeverFrames < 25) postLeverFrames++;
                 #if defined(_OS_PS3) && defined(PS3_RENDER_TRACE)
                     ps3RenderStage("LEVEL_CTRL_LOOP");
                 #endif
@@ -2381,9 +2378,7 @@ struct Level : IGame {
                     #if defined(_OS_PS3) && defined(PS3_RENDER_TRACE)
                         { static char stage[64]; sprintf(stage, "LEVEL_CTRL_%d_t%d", c->entity, int(c->getEntity().type)); ps3RenderStage(stage); }
                     #endif
-                    if (doorActive && postLeverFrames <= 20) ps3Log("[POST-LEVER F#%d] -> update entity=%d type=%d state=%d", postLeverFrames, c->entity, (int)c->getEntity().type, c->state);
                     c->update();
-                    if (doorActive) ps3Log("[POST-LEVER] OK");
                     c = next;
                 }
                 #if defined(_OS_PS3) && defined(PS3_RENDER_TRACE)

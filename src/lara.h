@@ -2031,6 +2031,7 @@ struct Lara : Character {
 
             case TR::Level::Trigger::SWITCH : {
                 Switch *controller = (Switch*)level->entities[info.trigCmd[cmdIndex++].args].controller;
+                bool justActivated = false;
 
                 if (controller->flags.state != TR::Entity::asActive) {
                     limit = state == STATE_STOP ? (controller->getEntity().type == TR::Entity::SWITCH_BUTTON ? &TR::Limits::SWITCH_BUTTON : &TR::Limits::SWITCH) : &TR::Limits::SWITCH_UNDERWATER;
@@ -2044,12 +2045,16 @@ struct Lara : Character {
                             default : animIndex = -1;
                         }
 
-                        if (animation.setState(actionState, animIndex)) 
-                            controller->activate();
+                        if (animation.setState(actionState, animIndex))
+                            justActivated = controller->activate();
+                        if (justActivated)
+                            ps3Log("[PALANCA] ACTIVATE switch=%d state=%d", int(info.trigCmd[0].args), controller->state);
                     }
                 }
 
-                if (!controller->setTimer(timer))
+                // activate() ya pone flags.state = asActive, por lo que setTimer() devuelve false
+                // en el mismo frame; no cortar los comandos o la puerta nunca recibe ACTIVATE.
+                if (!controller->setTimer(timer) && !justActivated)
                     return;
 
                 switchIsDown = controller->state == Switch::STATE_DOWN;

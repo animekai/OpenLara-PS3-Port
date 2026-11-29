@@ -72,6 +72,7 @@ static const int LEVEL1_SPOTS_COUNT = int(sizeof(LEVEL1_SPOTS) / sizeof(LEVEL1_S
 
 static TR::LevelID g_pendingTeleportLevel = TR::LVL_MAX;
 static int         g_pendingPalanca = -1;
+static const float SWITCH_REACH = 376.0f; // TR::Limits::SWITCH.dz
 
 static int teleportCount(int levelIndex) {
     return levelIndex == LEVEL1_INDEX ? LEVEL1_SPOTS_COUNT : 0;
@@ -103,7 +104,7 @@ static void teleportToPalanca(int levelIndex, int palanca) {
         vec3 p = s.switchPos;
         ps3Log("[PALANCA] WARN switch no encontrado, uso fallback palanca=%d", palanca + 1);
         float angle = (palanca == 0) ? PI : PI * 0.5f;
-        vec3 pos(p.x + (palanca == 0 ? 0.0f : -768.0f), p.y, p.z + (palanca == 0 ? 768.0f : 0.0f));
+        vec3 pos(p.x + (palanca == 0 ? 0.0f : -SWITCH_REACH), p.y, p.z + (palanca == 0 ? SWITCH_REACH : 0.0f));
         Lara *l = *Game::level->players;
         l->reset(s.room, pos, angle);
         ps3Log("[PALANCA] OK(fallback) palanca=%d pos=(%.0f,%.0f,%.0f) actualRoom=%d",
@@ -113,7 +114,7 @@ static void teleportToPalanca(int levelIndex, int palanca) {
 
     int dx = 0, dz = 0;
     sw->getAxis(dx, dz); // direccion a la que mira la palanca
-    vec3 pos(float(sw->x) + dx * 768.0f, float(sw->y), float(sw->z) + dz * 768.0f);
+    vec3 pos(float(sw->x) + dx * SWITCH_REACH, float(sw->y), float(sw->z) + dz * SWITCH_REACH);
     float angle = float(sw->rotation.value) * (PI * 0.5f / 16384.0f) + PI; // Lara mira hacia la palanca
 
     Lara *l = *Game::level->players;
