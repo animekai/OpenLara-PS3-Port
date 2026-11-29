@@ -2149,7 +2149,9 @@ struct Lara : Character {
 
                     if (flags.once)
                         break;
-                    controller->timer = timer;
+                    // Una puerta accionada por palanca debe quedarse abierta:
+                    // timer=0 => isActive() no cuenta atrás y no vuelve a cerrarse.
+                    controller->timer = (info.trigger == TR::Level::Trigger::SWITCH && e.isDoor()) ? 0.0f : timer;
 
                     if (info.trigger == TR::Level::Trigger::SWITCH)
                         flags.active ^= info.trigInfo.mask;
