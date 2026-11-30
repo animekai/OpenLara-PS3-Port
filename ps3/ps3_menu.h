@@ -176,10 +176,20 @@ static inline int fontIndex(char c) {
     return 0;
 }
 
+// El menu se dibuja en el buffer SW de 960x540; las coordenadas internas
+// siguen siendo las de 1280x720, asi que se escalan aqui una sola vez.
+#define MENU_RW 960
+#define MENU_RH 540
 static void menuFillRect(uint32_t *pix, int x, int y, int w, int h, uint32_t color) {
-    for (int j = y; j < y + h; j++)
-        for (int i = x; i < x + w; i++)
-            pix[j * 1280 + i] = color;
+    x = x * MENU_RW / 1280; y = y * MENU_RH / 720;
+    w = (w * MENU_RW + 1279) / 1280; h = (h * MENU_RH + 719) / 720;
+    for (int j = y; j < y + h; j++) {
+        if (j < 0 || j >= MENU_RH) continue;
+        for (int i = x; i < x + w; i++) {
+            if (i < 0 || i >= MENU_RW) continue;
+            pix[j * MENU_RW + i] = color;
+        }
+    }
 }
 
 static void menuText(uint32_t *pix, int x, int y, const char *text, uint32_t color, int scale = 2) {
@@ -190,7 +200,7 @@ static void menuText(uint32_t *pix, int x, int y, const char *text, uint32_t col
         for (int row = 0; row < 8; row++)
             for (int col = 0; col < 8; col++)
                 if (g[row] & (1 << (7 - col)))
-                    menuFillRect(pix, cx + col * scale, y + row * scale, scale, scale, color);
+                    menuFillRect(pix, cx + col * scale, y + row * scale, scale + 1, scale + 1, color);
         cx += 9 * scale;
     }
 }
@@ -244,8 +254,9 @@ static void menuDrawFps(uint32_t *pix) {
     char buf[16];
     int fps = g_ps3FpsShown;
     sprintf(buf, "%d/%d FPS", fps, ps3FpsTarget());
-    menuFillRect(pix, 940, 660, 324, 28, 0xFF000000);
-    menuText(pix, 946, 664, buf, fps >= ps3FpsTarget() ? COL_BORDER : COL_SEL, 1);
+    // esquina superior derecha (coordenadas logicas 1280x720)
+    menuFillRect(pix, 1060, 12, 208, 26, 0xFF000000);
+    menuText(pix, 1072, 16, buf, fps >= ps3FpsTarget() ? COL_BORDER : COL_SEL, 1);
 }
 
 static void menuDraw(uint32_t *pix) {

@@ -21,6 +21,8 @@
 #include "game.h"
 #define WIN_W 1280
 #define WIN_H 720
+#define RENDER_W 960   // buffer SW (upscale x4/3 en gcmPresent)
+#define RENDER_H 540
 unsigned int startTime;
 int osGetTimeMS() { static uint64 base = 0; uint64 tb = __builtin_ppc_get_timebase(); if (!base) base = tb; return int((tb - base) / 79800ULL) + 1; }
 bool osJoyReady(int index) { return index == 0; }
@@ -77,7 +79,18 @@ void gcmPresent(const uint32 *pix) {
         warnedStall = false;
         firstFlip = false;
         ps3RenderStage("PRESENT_COPY");
-        memcpy(gcmBuf[gcmCur], pix, WIN_W * WIN_H * 4); // gcmCur ya esta libre
+        // El SW renderiza a RENDER_W x RENDER_H; ampliar a 1280x720 con
+        // nearest-neighbor antes del flip. gcmCur ya esta libre.
+        {
+            const uint32 *src = pix;
+            uint32 *dst = gcmBuf[gcmCur];
+            for (int y = 0; y < WIN_H; y++) {
+                const uint32 *row = src + (y * RENDER_H / WIN_H) * RENDER_W;
+                uint32 *out = dst + y * WIN_W;
+                for (int x = 0; x < WIN_W; x++)
+                    out[x] = row[x * RENDER_W / WIN_W];
+            }
+        }
 
         ps3RenderStage("PRESENT_FLIP_SUBMIT");
         int rc = gcmSetFlip(gcmCtx, gcmCur);
@@ -372,10 +385,10 @@ int main(int argc, char **argv) {
     ps3HeartbeatStart(); ps3SetStage("SYSMODULE");
     ps3Log("[SYS] PNGDEC=0x%x FS=0x%x", sysModuleLoad(SYSMODULE_PNGDEC), sysModuleLoad(SYSMODULE_FS));
     gcmInitVideo(); ps3SetStage("SDL_AUDIO"); SDL_Init(SDL_INIT_AUDIO);
-    uint32 *pix = new uint32[WIN_W * WIN_H]; memset(pix, 0, WIN_W * WIN_H * 4);
-    Core::width = WIN_W; Core::height = WIN_H; GAPI::swColor = pix; GAPI::setBackbuffer(pix, WIN_W, WIN_H); GAPI::resize();
-    for (int i = 0; i < WIN_W * WIN_H; i++) pix[i] = 0xFF14344B;
-    for (int y = 340; y < 380; y++) for (int x = 340; x < 940; x++) pix[y * WIN_W + x] = 0xFFD4AF37;
+    uint32 *pix = new uint32[RENDER_W * RENDER_H]; memset(pix, 0, RENDER_W * RENDER_H * 4);
+    Core::width = RENDER_W; Core::height = RENDER_H; GAPI::swColor = pix; GAPI::setBackbuffer(pix, RENDER_W, RENDER_H); GAPI::resize();
+    for (int i = 0; i < RENDER_W * RENDER_H; i++) pix[i] = 0xFF14344B;
+    for (int y = 255; y < 285; y++) for (int x = 255; x < 705; x++) pix[y * RENDER_W + x] = 0xFFD4AF37;
     gcmPresent(pix); ps3Log("[VIDEO-TEST] GCM nativo 1280x720 listo!");
     strcpy(contentDir, "/dev_hdd0/game/OPENLARA0/USRDIR/data/"); strcpy(cacheDir, "/dev_hdd0/openlara_ps3/"); strcpy(saveDir, cacheDir);
     chkFile("/dev_hdd0/game/OPENLARA0/USRDIR/data/level/TITLE.PHD");
@@ -404,13 +417,17 @@ int main(int argc, char **argv) {
 
         int period = 1000 / ps3FpsTarget(); // 50 / 33 / 16 ms
         int now = osGetTimeMS();
-        if (now - lastGameMs < period) {
-            int wait = period - (now - lastGameMs);
+        int due = lastGameMs + period;     // siguiente slot fijo, sin drift
+        if (now < due) {
+            int wait = due - now;
             if (wait > 2) wait = 2; // no quemar PPU, pero seguir leyendo el mando
             usleep(wait * 1000);
             continue;
         }
-        lastGameMs = osGetTimeMS();
+        lastGameMs = due;
+        // Si el render tardo mas de un periodo, no acumular deuda (evita
+        // encadenar frames atrasados y que 20 fps se dispare a 30).
+        if (now - lastGameMs > period) lastGameMs = now;
 
         ps3SetStage("UPDATE_ENTER");
         if (Game::update()) {

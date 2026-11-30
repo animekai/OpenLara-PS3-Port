@@ -172,6 +172,9 @@ namespace GAPI {
     int cullMode, blendMode;
 
     ColorSW *swColor;
+    bool swColoredMode; // geometia coloreada (dynBar): sin atlas, sin RGBA
+    bool swShadowMode;  // shadow blob: gradiente en vertex.color.x, sin textura
+    bool swIgnoreDepth; // sprites de sangre: deben verse sobre la geometria
     DepthSW *swDepth;
     short4  swClipRect;
     static ColorSW *swBackbuffer;
@@ -471,7 +474,7 @@ namespace GAPI {
 
             DepthSW z = DepthSW(uint32(S.z) >> 16);
 
-            if (!swDepth || swDepth[x] >= z) {
+            if (!swDepth || swIgnoreDepth || swDepth[x] >= z) {
             #ifdef DITHER_FILTER
                 const int *dithX = dithY + (x & 1);
 
@@ -487,13 +490,14 @@ namespace GAPI {
                     uint32 vv = v < 32767u ? v : 32767u;
                     int tx = int(uu * uint32(tw - 1) / 32767u);
                     int ty = int((32767u - vv) * uint32(th - 1) / 32767u);
-                    // TITLEH.PCX se convierte a RGBA8888 en memoria Big-Endian:
-                    // el uint32 leido es 0xAARRGGBB (canales ya en orden).
-                    uint32 c = ((uint32*)rgbaTex->memory)[ty * tw + tx];
-                    int a = int(uint8(c >> 24)) * int(uint8(S.a >> 16)) / 255;
+                    // Texture::LoadPCX guarda Color32 como bytes r,g,b,a.
+                    // Leer byte a byte evita el swapping de uint32 en Cell BE,
+                    // que era lo que pintaba el titulo en verde/azul.
+                    const uint8 *px = (const uint8*)rgbaTex->memory + 4 * (ty * tw + tx);
+                    int a = int(px[3]) * int(uint8(S.a >> 16)) / 255;
 
                     if (a > 0) {
-                        ColorSW col = CONV_COLOR((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF);
+                        ColorSW col = CONV_COLOR(px[0], px[1], px[2]);
                         if (a >= 255) {
                             swColor[x] = col;
                         } else {
@@ -509,8 +513,15 @@ namespace GAPI {
                             swColor[x] = (a >= 128) ? col : swColor[x];
                         #endif
                         }
-                        if (swDepth) swDepth[x] = z;
+                        if (swDepth && !swIgnoreDepth) swDepth[x] = z;
                     }
+                } else if (swShadowMode || swColoredMode) {
+                    // Shadow blob / dynBar: no hay curTile (whiteTex) ni RGBA.
+                    // vertex.color.x trae el gradiente 0..255; modifierlo por
+                    // el material (lum) para obtener una sombra gris oscura.
+                    int g = clamp(int(S.u >> 16) * int(ambient) / 255, 0, 255);
+                    swColor[x] = swPalette[g];
+                    if (swDepth && !swIgnoreDepth && !swShadowMode) swDepth[x] = z;
                 } else if (curTile && u < 256 && v < 256) {
                     uint8 index = curTile->index[(v << 8) + u];
 
@@ -518,7 +529,7 @@ namespace GAPI {
                         index = swLightmap[((S.l >> (16 + 3)) << 8) + index];
 
                         swColor[x] = swPalette[index];
-                        if (swDepth) swDepth[x] = z;
+                        if (swDepth && !swIgnoreDepth) swDepth[x] = z;
                     }
                 }
             }
@@ -730,7 +741,10 @@ namespace GAPI {
         swMatrix.viewport(0.0f, (float)swTargetH, (float)swTargetW, -(float)swTargetH, 0.0f, 1.0f);
         swMatrix = swMatrix * mViewProj * mModel;
 
-        const bool colored = vertices[vStart + indices[iStart]].color.w == 142;
+        // color.w == 142 -> dynBar coloreado; swShadowMode -> blob de sombra,
+        // cuyo gradiente tambien viaja en vertex.color.x.
+        const bool colored = vertices[vStart + indices[iStart]].color.w == 142 || swShadowMode;
+        swColoredMode = colored && !swShadowMode;
         int vIndex = 0;
         bool isTriangle = false;
 
@@ -813,6 +827,19 @@ namespace GAPI {
 
     void DIP(Mesh *mesh, const MeshRange &range) {
         Texture *rgba = Core::active.textures[sDiffuse];
+
+        // Sangre: los sprites llevan color.w == 141 para indicar que no deben
+        // ocluirse con la geometria (se generan dentro del cuerpo del enemigo).
+        swIgnoreDepth = false;
+        if (swDepth && mesh && range.iCount) {
+            for (int j = 0; j < range.iCount; j++) {
+                int vi = range.vStart + mesh->iBuffer[range.iStart + j];
+                if (vi >= 0 && vi < mesh->vCount && mesh->vBuffer[vi].color.w == 141) {
+                    swIgnoreDepth = true;
+                    break;
+                }
+            }
+        }
 
         if (curTile == NULL) {
             // textura RGBA (inventario/titulo): se rasteriza con la textura 32-bit

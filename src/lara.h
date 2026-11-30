@@ -2019,7 +2019,34 @@ struct Lara : Character {
             return;
         }
 
-        if (!info.trigCmdCount) return; // has no trigger
+        if (!info.trigCmdCount) {
+            // Un enemigo pesado puede morir fuera de la baldosa del trigger
+            // HEAVY (o flotando, como pasa con el jefe). Busca el trigger
+            // dentro de su propia sala antes de darlo por perdido.
+            if (!heavy || controller == this) return;
+
+            int roomIndex = controller->getRoomIndex();
+            if (roomIndex < 0 || roomIndex >= level->roomsCount) return;
+
+            TR::Room &room = level->rooms[roomIndex];
+            bool found = false;
+            for (int z = 0; z < room.zSectors && !found; z++) {
+                for (int x = 0; x < room.xSectors && !found; x++) {
+                    uint16 fi = room.sectors[z * room.xSectors + x].floorIndex;
+                    if (!fi || fi >= level->floorsCount) continue;
+                    TR::FloorData::Command c = level->floors[fi].cmd;
+                    if (c.func != TR::FloorData::TRIGGER || c.sub != TR::Level::Trigger::HEAVY) continue;
+                    vec3 p(float(room.info.x + x * 1024 + 512), controller->pos.y,
+                           float(room.info.z + z * 1024 + 512));
+                    getFloorInfo(roomIndex, p, info);
+                    found = info.trigCmdCount > 0 && info.trigger == TR::Level::Trigger::HEAVY;
+                }
+            }
+            if (!found) return;
+            #ifdef _OS_PS3
+                ps3Log("[TRIG-HEAVY] busqueda sala=%d floorIndex=%d cmds=%d", roomIndex, info.floorIndex, info.trigCmdCount);
+            #endif
+        }
 
         if (camera->mode != Camera::MODE_HEAVY) {
             refreshCamera(info);

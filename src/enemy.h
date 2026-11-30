@@ -1950,6 +1950,9 @@ struct Mutant : Enemy {
         Enemy::update();
 
         if (exploded && !explodeMask) {
+            // En este port los mutantes son los "pesados" que abren la puerta
+            // del nivel final; el original solo lo hacia el GiantMutant.
+            game->checkTrigger(this, true);
             deactivate(true);
             flags.invisible = true;
         }

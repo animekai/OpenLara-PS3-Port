@@ -1825,10 +1825,16 @@ struct Inventory {
         #ifdef _OS_PS3
             static int titleDrawLog = 0;
             if (titleDrawLog++ < 4 && background[0]) {
-                uint32 px0 = background[0]->memory ? ((uint32*)background[0]->memory)[0] : 0;
-                ps3Log("[TITLE-DRAW] tex=%dx%d orig=%dx%d mem=%p px0=0x%08X alpha=%d uv=(%d,%d)-(%d,%d)",
+                uint8 *mem = (uint8*)background[0]->memory;
+                int cx = background[0]->origWidth / 2, cy = background[0]->origHeight / 2;
+                uint32 px = mem ? ((uint32*)mem)[cy * background[0]->width + cx] : 0;
+                ps3Log("[TITLE-DRAW] tex=%dx%d orig=%dx%d mem=%p pxCentro=0x%08X bytes=%02X%02X%02X%02X alpha=%d uv=(%d,%d)-(%d,%d)",
                        background[0]->width, background[0]->height, background[0]->origWidth, background[0]->origHeight,
-                       (void*)background[0]->memory, px0, alpha, t0.x, t0.y, t1.x, t1.y);
+                       (void*)mem, px, mem ? mem[4*(cy*background[0]->width+cx)+0] : 0,
+                       mem ? mem[4*(cy*background[0]->width+cx)+1] : 0,
+                       mem ? mem[4*(cy*background[0]->width+cx)+2] : 0,
+                       mem ? mem[4*(cy*background[0]->width+cx)+3] : 0,
+                       alpha, t0.x, t0.y, t1.x, t1.y);
             }
         #endif
 

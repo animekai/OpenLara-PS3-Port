@@ -1260,7 +1260,7 @@ struct MeshBuilder {
         return short4(int16(coord.x), int16(coord.y), int16(coord.z), 0);
     }
 
-    void addSprite(Index *indices, Vertex *vertices, int &iCount, int &vCount, int vStart, int16 x, int16 y, int16 z, bool invertX, bool invertY, const TR::TextureInfo &sprite, const Color32 &tColor, const Color32 &bColor, bool expand = false) {
+    void addSprite(Index *indices, Vertex *vertices, int &iCount, int &vCount, int vStart, int16 x, int16 y, int16 z, bool invertX, bool invertY, const TR::TextureInfo &sprite, const Color32 &tColor, const Color32 &bColor, bool expand = false, bool noDepth = false) {
         addQuad(indices, iCount, vCount, vStart, NULL, NULL, false, false);
 
         Vertex *quad = &vertices[vCount];
@@ -1305,8 +1305,10 @@ struct MeshBuilder {
         }
 
         quad[0].normal = quad[1].normal = quad[2].normal = quad[3].normal = short4( 0, 0, 0, 0 );
-        quad[0].color  = quad[1].color  = 
-        quad[2].color  = quad[3].color  = ubyte4( 255, 255, 255, 255 );
+        // 141 = marca SW de "ignorar depth" (sangre); 142 = dynBar coloreado.
+        uint8 colorW = noDepth ? 141 : 255;
+        quad[0].color  = quad[1].color  =
+        quad[2].color  = quad[3].color  = ubyte4( 255, 255, 255, colorW );
         quad[0].light  = quad[1].light  = ubyte4( tColor.r, tColor.g, tColor.b, tColor.a );
         quad[2].light  = quad[3].light  = ubyte4( bColor.r, bColor.g, bColor.b, bColor.a );
 
@@ -1507,7 +1509,7 @@ struct MeshBuilder {
         }
     }
 
-    void addDynSprite(int spriteIndex, const short3 &center, bool invertX, bool invertY, const Color32 &tColor, const Color32 &bColor, bool expand = false) {
+    void addDynSprite(int spriteIndex, const short3 &center, bool invertX, bool invertY, const Color32 &tColor, const Color32 &bColor, bool expand = false, bool noDepth = false) {
         dynCheck(1 * 6);
 
         TR::TextureInfo &sprite = level->spriteTextures[spriteIndex];
@@ -1526,7 +1528,7 @@ struct MeshBuilder {
             }
         #endif
 
-        addSprite(dynIndices, dynVertices, dynICount, dynVCount, 0, center.x, center.y, center.z, invertX, invertY, sprite, tColor, bColor, expand);
+        addSprite(dynIndices, dynVertices, dynICount, dynVCount, 0, center.x, center.y, center.z, invertX, invertY, sprite, tColor, bColor, expand, noDepth);
     }
 
     void renderRoomSprites(int roomIndex) {
@@ -1600,7 +1602,13 @@ struct MeshBuilder {
     }
 
     void renderShadowBlob() {
+        #ifdef _GAPI_SW
+            GAPI::swShadowMode = true; // gradiente sin atlas (whiteTex)
+        #endif
         mesh->render(shadowBlob);
+        #ifdef _GAPI_SW
+            GAPI::swShadowMode = false;
+        #endif
     }
 
     void renderQuad() {
