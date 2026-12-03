@@ -222,21 +222,31 @@ static void menuHandleInput(padData &pd) {
         return;
     }
 
-    if (menuState == MENU_LEVEL || menuState == MENU_TELEPORT_LEVEL) {
-        int &sel = (menuState == MENU_LEVEL) ? levelSel : teleLevelSel;
-        if (pressed & 0x0002) sel = (sel - 1 + LEVEL_COUNT) % LEVEL_COUNT;
-        if (pressed & 0x0004) sel = (sel + 1) % LEVEL_COUNT;
+    if (menuState == MENU_LEVEL) {
+        if (pressed & 0x0002) levelSel = (levelSel - 1 + LEVEL_COUNT) % LEVEL_COUNT;
+        if (pressed & 0x0004) levelSel = (levelSel + 1) % LEVEL_COUNT;
         if (pressed & 0x0008) {
-            TR::LevelID id = TR::LevelID(TR::LVL_TR1_TITLE + sel);
-            if (menuState == MENU_LEVEL) {
-                ps3Log("[MENU] LOAD LEVEL idx=%d id=%d name=%s", sel, int(id), LEVEL_NAMES[sel]);
-                cheatsOpen = false;
-                if (Game::level) Game::level->loadLevel(id);
-                else ps3Log("[MENU] no Game::level, cannot load");
-            } else if (teleportCount(sel) == 0) {
-                ps3Log("[MENU] NO TPS ASIGNADOS idx=%d name=%s", sel, LEVEL_NAMES[sel]);
+            TR::LevelID id = TR::LevelID(TR::LVL_TR1_TITLE + levelSel);
+            ps3Log("[MENU] LOAD LEVEL idx=%d id=%d name=%s", levelSel, int(id), LEVEL_NAMES[levelSel]);
+            cheatsOpen = false;
+            if (Game::level) Game::level->loadLevel(id);
+            else ps3Log("[MENU] no Game::level, cannot load");
+        }
+        return;
+    }
+
+    if (menuState == MENU_TELEPORT_LEVEL) {
+        // Solo se navega por los niveles que tienen TP asignado (LEVEL1).
+        int slot = teleportLevelSlot(teleLevelSel);
+        if (pressed & 0x0002) slot = (slot - 1 + TELEPORT_LEVEL_COUNT) % TELEPORT_LEVEL_COUNT;
+        if (pressed & 0x0004) slot = (slot + 1) % TELEPORT_LEVEL_COUNT;
+        teleLevelSel = TELEPORT_LEVELS[slot];
+        if (pressed & 0x0008) {
+            TR::LevelID id = TR::LevelID(TR::LVL_TR1_TITLE + teleLevelSel);
+            if (teleportCount(teleLevelSel) == 0) {
+                ps3Log("[MENU] NO TPS ASIGNADOS idx=%d name=%s", teleLevelSel, LEVEL_NAMES[teleLevelSel]);
             } else {
-                ps3Log("[MENU] PALANCA LIST idx=%d id=%d name=%s", sel, int(id), LEVEL_NAMES[sel]);
+                ps3Log("[MENU] PALANCA LIST idx=%d id=%d name=%s", teleLevelSel, int(id), LEVEL_NAMES[teleLevelSel]);
                 menuState = MENU_TELEPORT_PALANCA;
                 palancaSel = 0;
             }
@@ -280,8 +290,10 @@ static void menuHandleInput(padData &pd) {
                 break;
             case 1:
                 menuState = MENU_TELEPORT_LEVEL;
-                teleLevelSel = Game::level ? int(Game::level->level.id) - int(TR::LVL_TR1_TITLE) : 0;
-                if (teleLevelSel < 0 || teleLevelSel >= LEVEL_COUNT) teleLevelSel = 0;
+                {
+                    int cur = Game::level ? int(Game::level->level.id) - int(TR::LVL_TR1_TITLE) : TELEPORT_LEVELS[0];
+                    teleLevelSel = TELEPORT_LEVELS[teleportLevelSlot(cur)];
+                }
                 ps3Log("[MENU] TELEPORT OPEN idx=%d", teleLevelSel);
                 break;
             case 2:

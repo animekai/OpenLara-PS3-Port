@@ -226,6 +226,16 @@ static const char *LEVEL_NAMES[] = {
 };
 static const int LEVEL_COUNT = sizeof(LEVEL_NAMES) / sizeof(LEVEL_NAMES[0]);
 
+// Niveles con teleports asignados. Por ahora SOLO LEVEL1 (indice 2).
+// El menu TELEPORT no muestra el resto de niveles sin TP.
+static const int TELEPORT_LEVELS[] = { 2 };
+static const int TELEPORT_LEVEL_COUNT = sizeof(TELEPORT_LEVELS) / sizeof(TELEPORT_LEVELS[0]);
+static int teleportLevelSlot(int levelIdx) {
+    for (int i = 0; i < TELEPORT_LEVEL_COUNT; i++)
+        if (TELEPORT_LEVELS[i] == levelIdx) return i;
+    return 0;
+}
+
 static const uint32_t COL_BG    = 0xFF000000;
 static const uint32_t COL_BORDER= 0xFFD4AF37;
 static const uint32_t COL_TEXT  = 0xFFFFFFFF;
@@ -237,6 +247,17 @@ static void menuDrawLevelList(uint32_t *pix, const char *title, int sel) {
     int start = sel > 4 ? sel - 4 : 0;
     for (int i = 0; i < 8 && (start + i) < LEVEL_COUNT; i++) {
         int idx = start + i;
+        uint32_t c = (idx == sel) ? COL_SEL : COL_TEXT;
+        menuText(pix, 340, 180 + i * 40, LEVEL_NAMES[idx], c, 2);
+    }
+    menuText(pix, 320, 560, "UP/DN SELECT  X OK  O BACK", COL_DIM, 1);
+}
+
+// Lista de niveles con teleport: por ahora solo LEVEL1.
+static void menuDrawTeleportList(uint32_t *pix, int sel) {
+    menuText(pix, 320, 120, "TELEPORT", COL_BORDER, 2);
+    for (int i = 0; i < TELEPORT_LEVEL_COUNT; i++) {
+        int idx = TELEPORT_LEVELS[i];
         uint32_t c = (idx == sel) ? COL_SEL : COL_TEXT;
         menuText(pix, 340, 180 + i * 40, LEVEL_NAMES[idx], c, 2);
     }
@@ -271,9 +292,7 @@ static void menuDraw(uint32_t *pix) {
     if (menuState == MENU_LEVEL) {
         menuDrawLevelList(pix, "LEVEL SELECT", levelSel);
     } else if (menuState == MENU_TELEPORT_LEVEL) {
-        char title[48];
-        sprintf(title, "TELEPORT - %s", LEVEL_NAMES[teleLevelSel]);
-        menuDrawLevelList(pix, title, teleLevelSel);
+        menuDrawTeleportList(pix, teleLevelSel);
     } else if (menuState == MENU_TELEPORT_PALANCA) {
         char title[48];
         sprintf(title, "PALANCAS - %s", LEVEL_NAMES[teleLevelSel]);
