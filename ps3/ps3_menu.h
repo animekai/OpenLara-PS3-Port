@@ -209,20 +209,22 @@ static void menuText(uint32_t *pix, int x, int y, const char *text, uint32_t col
 enum MenuState { MENU_MAIN = 0, MENU_LEVEL, MENU_TELEPORT_LEVEL, MENU_TELEPORT_PALANCA };
 
 static bool  cheatsOpen = false;
-static int   cheatsSel  = 0;   // main: 0=LEVEL SELECT, 1=TELEPORT, 2=FPS, 3=INF HP, 4=ALL WEAPONS, 5=CLOSE
+static int   cheatsSel  = 0;   // main: 0=LEVEL SELECT, 1=TELEPORT, 2=INF HP, 3=ALL WEAPONS, 4=CLOSE
 static int   levelSel   = 0;
 static int   teleLevelSel = 0;
 static int   palancaSel = 0;   // 0=PALANCA 1, 1=PALANCA 2
-static int   fpsIndex   = 2;   // 0=20, 1=30, 2=60
-static int ps3FpsTarget() { return fpsIndex == 0 ? 20 : (fpsIndex == 1 ? 30 : 60); }
 static bool  infHP      = false;   // HP normal: permite ahogarse y recibir daño
 static MenuState menuState = MENU_MAIN;
+
+// Juego fijo a 60 FPS (sin menu de FPS)
+static const int PS3_FPS_FIXED = 60;
+static inline int ps3FpsTarget() { return PS3_FPS_FIXED; }
 
 static const char *LEVEL_NAMES[] = {
     "TITLE", "GYM", "LEVEL1", "LEVEL2", "LEVEL3A", "LEVEL3B", "CUT1",
     "LEVEL4", "LEVEL5", "LEVEL6", "LEVEL7A", "LEVEL7B", "CUT2",
     "LEVEL8A", "LEVEL8B", "LEVEL8C", "LEVEL10A", "CUT3", "LEVEL10B",
-    "CUT4", "LEVEL10C", "EGYPT", "CAT", "END", "END2"
+    "CUT4", "LEVEL10C"
 };
 static const int LEVEL_COUNT = sizeof(LEVEL_NAMES) / sizeof(LEVEL_NAMES[0]);
 
@@ -264,20 +266,9 @@ static void menuDrawTeleportList(uint32_t *pix, int sel) {
     menuText(pix, 320, 560, "UP/DN SELECT  X OK  O BACK", COL_DIM, 1);
 }
 
-// FPS real dibujado por el propio menu: se actualiza siempre que se abre el
-// menu o se pulsa X en FPS. No depende de la fuente del motor (atlas CommonTex).
-static int g_ps3FpsShown = 0;
-static int g_ps3FpsFrames = 0;
-static int g_ps3FpsLastMs = 0;
-static void menuSetFps(int fps) { g_ps3FpsShown = fps; }
-
+// FPS fijo a 60 - no hay contador ni menu de FPS
 static void menuDrawFps(uint32_t *pix) {
-    char buf[16];
-    int fps = g_ps3FpsShown;
-    sprintf(buf, "%d/%d FPS", fps, ps3FpsTarget());
-    // esquina superior derecha (coordenadas logicas 1280x720)
-    menuFillRect(pix, 1060, 12, 208, 26, 0xFF000000);
-    menuText(pix, 1072, 16, buf, fps >= ps3FpsTarget() ? COL_BORDER : COL_SEL, 1);
+    (void)pix; // no dibuja nada
 }
 
 static void menuDraw(uint32_t *pix) {
@@ -305,13 +296,11 @@ static void menuDraw(uint32_t *pix) {
         menuText(pix, 320, 560, "UP/DN SELECT  X USE  O BACK", COL_DIM, 1);
     } else {
         menuText(pix, 320, 120, "CHEAT MENU", COL_BORDER, 2);
-        const char *fps[] = { "FPS 20", "FPS 30", "FPS 60" };
         const char *hp[]  = { "INF HP OFF", "INF HP ON" };
-        char fpsItem[24], hpItem[24];
-        sprintf(fpsItem, "%s", fps[fpsIndex]);
+        char hpItem[24];
         sprintf(hpItem, "%s", hp[infHP ? 1 : 0]);
-        const char *items[] = { "LEVEL SELECT", "TELEPORT", fpsItem, hpItem, "ALL WEAPONS", "CLOSE" };
-        for (int i = 0; i < 6; i++) {
+        const char *items[] = { "LEVEL SELECT", "TELEPORT", hpItem, "ALL WEAPONS", "CLOSE" };
+        for (int i = 0; i < 5; i++) {
             uint32_t c = (i == cheatsSel) ? COL_SEL : COL_TEXT;
             menuText(pix, 340, 200 + i * 60, items[i], c, 2);
         }

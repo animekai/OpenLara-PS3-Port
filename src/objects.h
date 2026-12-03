@@ -1534,13 +1534,22 @@ struct MutantEgg : Controller {
         initMeshOverrides();
         layers[0].mask = 0xff0001ff; // hide dynamic meshes
 
+        // En niveles finales (10B, 10C): forzar GIANT_MUTANT (jefe medio cuerpo con brazos)
+        TR::LevelID lvlId = game->getLevel()->id;
+        bool isFinalLevel = (lvlId == TR::LVL_TR1_10B || lvlId == TR::LVL_TR1_10C);
+
         switch (flags.active) {
             case 1  : enemy = TR::Entity::ENEMY_MUTANT_2;     break;
             case 2  : enemy = TR::Entity::ENEMY_CENTAUR;      break;
             case 4  : enemy = TR::Entity::ENEMY_GIANT_MUTANT; break;
             case 8  : enemy = TR::Entity::ENEMY_MUTANT_3;     break;
-            default : enemy = TR::Entity::ENEMY_MUTANT_1;
+            default : enemy = isFinalLevel ? TR::Entity::ENEMY_GIANT_MUTANT : TR::Entity::ENEMY_MUTANT_1;
         }
+
+        #if defined(_OS_PS3)
+            if (isFinalLevel && enemy == TR::Entity::ENEMY_GIANT_MUTANT)
+                ps3Log("[MUTANT-EGG] Nivel final -> spawnea GIANT_MUTANT (flags.active=%d)", int(flags.active));
+        #endif
     }
 
     virtual void update() {

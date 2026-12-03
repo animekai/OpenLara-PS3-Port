@@ -279,9 +279,9 @@ static void menuHandleInput(padData &pd) {
         return;
     }
 
-    // MENU_MAIN
-    if (pressed & 0x0002) cheatsSel = (cheatsSel - 1 + 6) % 6;
-    if (pressed & 0x0004) cheatsSel = (cheatsSel + 1) % 6;
+    // MENU_MAIN (5 items: 0=LEVEL SELECT, 1=TELEPORT, 2=INF HP, 3=ALL WEAPONS, 4=CLOSE)
+    if (pressed & 0x0002) cheatsSel = (cheatsSel - 1 + 5) % 5;
+    if (pressed & 0x0004) cheatsSel = (cheatsSel + 1) % 5;
     if (pressed & 0x0008) {
         switch (cheatsSel) {
             case 0:
@@ -297,15 +297,10 @@ static void menuHandleInput(padData &pd) {
                 ps3Log("[MENU] TELEPORT OPEN idx=%d", teleLevelSel);
                 break;
             case 2:
-                fpsIndex = (fpsIndex + 1) % 3;
-                ps3Log("[MENU] FPS=%d", (fpsIndex == 0) ? 20 : (fpsIndex == 1 ? 30 : 60));
-                menuSetFps(ps3FpsTarget());
-                break;
-            case 3:
                 infHP = !infHP;
                 ps3Log("[MENU] INF HP %s", infHP ? "ON" : "OFF");
                 break;
-            case 4:
+            case 3:
                 if (inventory && Game::level) {
                     inventory->addWeapons();
                     inventory->add(TR::Entity::MEDIKIT_BIG);
@@ -315,7 +310,7 @@ static void menuHandleInput(padData &pd) {
                     ps3Log("[CHEAT] ALL WEAPONS: sin nivel cargado");
                 }
                 break;
-            case 5:
+            case 4:
                 cheatsOpen = false;
                 ps3Log("[MENU] CLOSE");
                 break;
@@ -410,24 +405,11 @@ int main(int argc, char **argv) {
     ps3SetStage("GAME_INIT"); Core::settings.audio.music = 20; Game::init((char*)"level/TITLE.PHD");
     ps3SetStage("MAIN_LOOP"); int fc = 0; Game::render(); gcmPresent(pix);
     int lastGameMs = osGetTimeMS();
-    g_ps3FpsLastMs = lastGameMs;
-    ps3Log("[CAP] target=%d period=%dms (reloj real, pad leido cada frame)", ps3FpsTarget(), 1000 / ps3FpsTarget());
+    ps3Log("[CAP] target=%d period=%dms (reloj real, pad leido cada frame, FPS fijo)", ps3FpsTarget(), 1000 / ps3FpsTarget());
     while (!Core::isQuit) {
         inputUpdate(); // pad/menu siempre, incluso en los frames omitidos
 
-        // FPS real = present frames por segundo (lo que ve el jugador), no
-        // solo las actualizaciones de logica del limitador.
-        g_ps3FpsFrames++;
-        {
-            int tm = osGetTimeMS();
-            if (tm - g_ps3FpsLastMs >= 500) {
-                menuSetFps(g_ps3FpsFrames * 1000 / (tm - g_ps3FpsLastMs));
-                g_ps3FpsFrames = 0;
-                g_ps3FpsLastMs = tm;
-            }
-        }
-
-        int period = 1000 / ps3FpsTarget(); // 50 / 33 / 16 ms
+        int period = 1000 / ps3FpsTarget(); // 16 ms (60 FPS fijo)
         int now = osGetTimeMS();
         int due = lastGameMs + period;     // siguiente slot fijo, sin drift
         if (now < due) {

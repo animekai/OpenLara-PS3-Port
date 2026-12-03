@@ -1444,6 +1444,11 @@ struct Inventory {
     }
 
     void prepareBackground() {
+        // En la pantalla de título (TITLE.PHD): NO hacer blur/grayscale, consume GPU innecesario
+        // El fondo es negro sólido y los items girando se dibujan aparte
+        if (game->getLevel()->isTitle())
+            return;
+
         #ifdef FFP
             return;
         #endif
@@ -1955,27 +1960,32 @@ struct Inventory {
         Core::setDepthTest(false);
         Core::setDepthWrite(false);
 
-        uint8 alpha;
-        if (!isActive() && titleTimer > 0.0f && titleTimer < 1.0f)
-            alpha = uint8(titleTimer * 255);
-        else
-            alpha = 255;
-
-        float sy = 1.0f;
-
-        if (background[0] && background[0]->origWidth / background[0]->origHeight == 2) // PSX images aspect correction
-            sy = (480.0f / 640.0f) * ((float)background[0]->origWidth / (float)background[0]->origHeight);
-
-        if (Core::settings.detail.stereo == Core::Settings::STEREO_VR) {
-            if (game->getLevel()->isTitle())
-                renderTitleBG(1.0f, sy, alpha);
-            else
-                renderGameBG(view);
+        // En la pantalla de titulo (TITLE.PHD): SOLO clear negro, NADA de render de fondo
+        // Los items girando del menu se dibujan en render() aparte
+        if (game->getLevel()->isTitle()) {
+            // Clear directo a negro via GAPI (mas eficiente que quad)
+            Core::setClearColor(vec4(0.0f, 0.0f, 0.0f, 1.0f));
+            Core::setTarget(NULL, NULL, RT_CLEAR_COLOR);
+            Core::validateRenderState();
         } else {
-            if (background[1])
-                renderGameBG(view);
+            uint8 alpha;
+            if (!isActive() && titleTimer > 0.0f && titleTimer < 1.0f)
+                alpha = uint8(titleTimer * 255);
             else
-                renderTitleBG(1.0f, sy, alpha);
+                alpha = 255;
+
+            float sy = 1.0f;
+            if (background[0] && background[0]->origWidth / background[0]->origHeight == 2)
+                sy = (480.0f / 640.0f) * ((float)background[0]->origWidth / (float)background[0]->origHeight);
+
+            if (Core::settings.detail.stereo == Core::Settings::STEREO_VR) {
+                renderGameBG(view);
+            } else {
+                if (background[1])
+                    renderGameBG(view);
+                else
+                    renderTitleBG(1.0f, sy, alpha);
+            }
         }
 
         Core::setBlendMode(bmPremult);

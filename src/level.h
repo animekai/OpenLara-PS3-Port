@@ -750,6 +750,16 @@ struct Level : IGame {
 
 
     virtual Controller* addEntity(TR::Entity::Type type, int room, const vec3 &pos, float angle) {
+        // Fix jefe final: en niveles 10B/10C, forzar MUTANT_1 -> GIANT_MUTANT para spawns dinámicos (MutantEgg, etc.)
+        TR::LevelID lvlId = level.id;
+        bool isFinalLevel = (lvlId == TR::LVL_TR1_10B || lvlId == TR::LVL_TR1_10C);
+        if (isFinalLevel && type == TR::Entity::ENEMY_MUTANT_1) {
+            type = TR::Entity::ENEMY_GIANT_MUTANT;
+            #if defined(_OS_PS3)
+                ps3Log("[ADD-ENTITY] Nivel final -> remap MUTANT_1 -> GIANT_MUTANT");
+            #endif
+        }
+
         int index;
         for (index = level.entitiesBaseCount; index < level.entitiesCount; index++) {
             TR::Entity &e = level.entities[index];
@@ -1131,6 +1141,13 @@ struct Level : IGame {
     void initEntities() {
         for (int i = 0; i < level.entitiesBaseCount; i++) {
             TR::Entity &e = level.entities[i];
+
+            // Fix jefe final: en LVL_TR1_10C cambiar ENEMY_MUTANT_1 (alado) por ENEMY_GIANT_MUTANT (gigante medio cuerpo)
+            if (level.id == TR::LVL_TR1_10C && e.type == TR::Entity::ENEMY_MUTANT_1) {
+                e.type = TR::Entity::ENEMY_GIANT_MUTANT;
+                ps3Log("[BOSS] Remap entity %d: MUTANT_1 -> GIANT_MUTANT", i);
+            }
+
             #if defined(_OS_PS3) && defined(PS3_RENDER_TRACE)
                 { static char stage[64]; sprintf(stage, "INIT_ENT_%d_type%d", i, int(e.type)); ps3RenderStage(stage); }
             #endif
@@ -1141,6 +1158,22 @@ struct Level : IGame {
             if (e.type == TR::Entity::LARA || ((level.version & TR::VER_TR1) && e.type == TR::Entity::CUT_1))
                 players[0] = (Lara*)e.controller;
         }
+
+        // Log final de entidades en nivel 10C para debug
+        #if defined(_OS_PS3)
+            if (level.id == TR::LVL_TR1_10C) {
+                for (int i = 0; i < level.entitiesBaseCount; i++) {
+                    TR::Entity &e = level.entities[i];
+                    if (e.type == TR::Entity::ENEMY_GIANT_MUTANT || e.type == TR::Entity::ENEMY_MUTANT_1 || e.type == TR::Entity::ENEMY_NATLA) {
+                        ps3Log("[BOSS-CHECK] entity %d: type=%d (%s) room=%d pos=(%d,%d,%d)", 
+                               i, int(e.type), 
+                               e.type == TR::Entity::ENEMY_GIANT_MUTANT ? "GIANT_MUTANT" :
+                               e.type == TR::Entity::ENEMY_MUTANT_1 ? "MUTANT_1" : "NATLA",
+                               e.room, e.x, e.y, e.z);
+                    }
+                }
+            }
+        #endif
 
         Sound::listenersCount = 1;
     }

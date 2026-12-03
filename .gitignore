@@ -1,36 +1,29 @@
+# Build outputs
 out/
-*.o
+pkg/
+*.pkg
 *.elf
 *.self
-*.pkg
+*.gnpdrm.pkg
 EBOOT.BIN
-PARAM.SFO
-pkg/USRDIR/
-data/
-*.PHD
-*.PSX
-*.SAT
-*.ogg
-*.PNG.bak
-game_data/
-data_pkg/
-pkg/USRDIR/data/
-out/
-build/
-*.pkg
-*.self
-*.elf
-*.o
-backup_video/
-bin/
-build/
-pkg/USRDIR/
-*.tmp
-players*
-soundsMap*
-Gestor_OpenLara_PS3.bat
-DATA/
-backups/
-.psconverter-work/
-opencode.json
-pkg/*.AT3
+
+# Logs
+logs/
+*.log
+
+# Python cache
+__pycache__/
+*.pyc
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Scripts locales
+ps3/EnviarPKG_PS3.bat
+ps3/pkg_send_ps3.py
+ps3/ftp_publish.py
+
+# Temp
+PENDIENTES_PS3.md
+UP0001-OPENLARA0_00-0000000000000000/
